@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from "react-r
 import LoginPage from "./pages/LoginPage";
 import HomePage from "./pages/HomePage";
 import { RequireSession } from "./components/auth/RequireSession";
+import { Toaster } from "./components/ui/sonner";
 import { useSessionStore } from "./stores/sessionStore";
 
 function LoginRoute() {
@@ -22,6 +23,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <Toaster />
     </BrowserRouter>
   );
 }

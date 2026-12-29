@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  directUrl         = env("DIRECT_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+model Board {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  pages     Page[]
+  actions   Action[]
+
+  @@map("boards")
+}
+
+model Page {
+  id       String    @id @default(uuid())
+  boardId  String
+  name     String
+  order    Int       @default(0)
+  board    Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  elements Element[]
+
+  @@index([boardId])
+  @@map("pages")
+}
+
+model Element {
+  createdAt DateTime @default(now())
+  id        String  @id @default(uuid())
+  pageId    String
+  type      String
+  props     Json
+  version   Int     @default(1)
+  deleted   Boolean @default(false)
+  updatedBy String?
+  page      Page    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+  @@map("elements")
+}
+
+model Action {
+  id        String   @id @default(uuid())
+  boardId   String
+  sessionId String
+  nickname  String
+  type      String
+  elementId String
+  before    Json?
+  after     Json?
+  title     String
+  createdAt DateTime @default(now())
+  board     Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@index([boardId])
+  @@map("actions")
+}

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import type { Board, BoardOp, CanvasElement } from "../types/canvas";
 import { api } from "../lib/api";
+import { socket } from "../lib/socket";
 
 type Status = "idle" | "loading" | "ready" | "error";
 
@@ -10,13 +11,18 @@ interface BoardsState {
   status: Status;
   history: Record<string, BoardOp[]>;
   loadBoards: () => Promise<void>;
+  resync: () => void;
   createBoard: (name: string) => Promise<string | null>;
   renameBoard: (id: string, name: string) => Promise<void>;
   deleteBoard: (id: string) => Promise<void>;
   addElement: (boardId: string, el: CanvasElement) => void;
   removeElement: (boardId: string, id: string) => void;
+  applyRemoteAdd: (boardId: string, el: CanvasElement) => void;
+  applyRemoteRemove: (boardId: string, id: string) => void;
   undo: (boardId: string) => void;
 }
+
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const toDto = (el: CanvasElement) => {
   const { id, type, ...props } = el;
@@ -32,17 +38,15 @@ const patchElements = (b: Board, fn: (els: CanvasElement[]) => CanvasElement[]) 
 });
 
 export const useBoardsStore = create<BoardsState>((set, get) => {
-  const fail = (msg: string) => {
-    toast.error(msg);
-    set({ status: "idle" });
-    void get().loadBoards();
-  };
-
   const pushOp = (boardId: string, op: BoardOp) =>
     set((s) => ({ history: { ...s.history, [boardId]: [...(s.history[boardId] ?? []), op] } }));
 
   const applyAdd = (boardId: string, el: CanvasElement) =>
-    set((s) => ({ boards: patchBoard(s.boards, boardId, (b) => patchElements(b, (els) => [...els, el])) }));
+    set((s) => ({
+      boards: patchBoard(s.boards, boardId, (b) =>
+        patchElements(b, (els) => [...els.filter((e) => e.id !== el.id), el]),
+      ),
+    }));
 
   const applyRemove = (boardId: string, id: string) =>
     set((s) => ({ boards: patchBoard(s.boards, boardId, (b) => patchElements(b, (els) => els.filter((e) => e.id !== id))) }));
@@ -50,11 +54,11 @@ export const useBoardsStore = create<BoardsState>((set, get) => {
   const syncAdd = (boardId: string, el: CanvasElement) => {
     const pageId = get().boards.find((b) => b.id === boardId)?.pages[0]?.id;
     if (!pageId) return;
-    api.post(`/pages/${pageId}/elements`, toDto(el)).catch(() => fail("Couldn't save element"));
+    socket.emit("element:add", { boardId, pageId, element: toDto(el) });
   };
 
-  const syncRemove = (id: string) => {
-    api.del(`/elements/${id}`).catch(() => fail("Couldn't delete element"));
+  const syncRemove = (boardId: string, id: string) => {
+    socket.emit("element:remove", { boardId, elementId: id });
   };
 
   return {
@@ -67,11 +71,16 @@ export const useBoardsStore = create<BoardsState>((set, get) => {
       if (status === "loading" || status === "ready") return;
       set({ status: "loading" });
       try {
-        const boards = await api.get<Board[]>("/boards");
+        const [boards] = await Promise.all([api.get<Board[]>("/boards"), delay(1000)]);
         set({ boards, status: "ready" });
       } catch {
         set({ status: "error" });
       }
+    },
+
+    resync: () => {
+      set({ status: "idle" });
+      void get().loadBoards();
     },
 
     createBoard: async (name) => {
@@ -122,8 +131,12 @@ export const useBoardsStore = create<BoardsState>((set, get) => {
       if (!el) return;
       applyRemove(boardId, id);
       pushOp(boardId, { type: "remove", element: el });
-      syncRemove(id);
+      syncRemove(boardId, id);
     },
+
+    applyRemoteAdd: (boardId, el) => applyAdd(boardId, el),
+
+    applyRemoteRemove: (boardId, id) => applyRemove(boardId, id),
 
     undo: (boardId) => {
       const stack = get().history[boardId] ?? [];
@@ -132,7 +145,7 @@ export const useBoardsStore = create<BoardsState>((set, get) => {
       set((s) => ({ history: { ...s.history, [boardId]: stack.slice(0, -1) } }));
       if (op.type === "add") {
         applyRemove(boardId, op.element.id);
-        syncRemove(op.element.id);
+        syncRemove(boardId, op.element.id);
       } else {
         applyAdd(boardId, op.element);
         syncAdd(boardId, op.element);

@@ -1,14 +1,16 @@
-import { useEffect, useRef, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { useBoardsStore } from "../stores/boardsStore";
 import { useViewStore } from "../stores/viewStore";
 import { useBoardUndo } from "../hooks/useBoardUndo";
+import { useBoardSocket } from "../hooks/useBoardSocket";
 import { Header } from "../components/layout/Header";
 import { Logo } from "../components/layout/Logo";
 import { CanvasStage } from "../components/canvas/CanvasStage";
 import { ZoomControls } from "../components/editor/ZoomControls";
 import { ShareButton } from "../components/editor/ShareButton";
+import { PresenceAvatars } from "../components/editor/PresenceAvatars";
 import { BoardNotFound } from "../components/boards/BoardNotFound";
 import { BoardLoader } from "../components/boards/BoardLoader";
 import { Button } from "../components/ui/button";
@@ -28,9 +30,9 @@ export default function EditorPage() {
   const [minDelay, setMinDelay] = useState(true);
 
   const { onUndo, canUndo } = useBoardUndo(boardId);
+  const { online } = useBoardSocket(boardId);
   const elements = board?.pages[0]?.elements ?? [];
   const isLoading = status === "idle" || status === "loading" || minDelay;
-  
 
   useEffect(() => { loadBoards() }, [loadBoards]);
 
@@ -63,7 +65,12 @@ export default function EditorPage() {
                 <span className="max-w-[240px] truncate text-sm font-medium">{board.name}</span>
               </>
             }
-            right={<ShareButton />}
+            right={
+              <div className="flex items-center gap-3">
+                <PresenceAvatars users={online} />
+                <ShareButton />
+              </div>
+            }
           />
           <main className="relative min-h-0 flex-1">
             <CanvasStage

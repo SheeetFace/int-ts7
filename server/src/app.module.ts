@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { BoardsModule } from './boards/boards.module.js';
 import { ElementsModule } from './elements/elements.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -21,6 +22,7 @@ const clientDist = join(__dirname, '..', '..', 'client', 'dist');
     PrismaModule,
     BoardsModule,
     ElementsModule,
+    RealtimeModule,
   ],
 })
 export class AppModule {}

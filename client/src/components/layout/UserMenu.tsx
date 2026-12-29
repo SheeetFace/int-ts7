@@ -12,21 +12,24 @@ export function UserMenu() {
   const signOut = useSessionStore((s) => s.signOut);
 
   return (
-    <Menu
-      className="rounded-r-none rounded-l-2xl border-r-0 pr-0"
-      trigger={
-        <Button
-          variant="outline"
-          className="h-12 gap-2 rounded-none rounded-bl-2xl border-t-0 border-r-0 bg-card/90 px-3"
-        >
-          <span
-            className="grid size-7 place-items-center rounded-full text-xs font-bold"
-            style={{ background: color, color: ON_ACCENT }}
-          >
-            {nickname.charAt(0).toUpperCase()}
+<Menu
+  className="w-[200px] rounded-r-none rounded-l-2xl border-r-0 bg-card/90 pr-0 backdrop-blur"
+  trigger={
+    <Button
+      variant="outline"
+      className="h-11 w-[200px] justify-between gap-2 rounded-none rounded-bl-2xl border-t-0 border-r-0 bg-card/90 px-3 backdrop-blur"
+    >
+
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              className="grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold"
+              style={{ background: color, color: ON_ACCENT }}
+            >
+              {nickname.charAt(0).toUpperCase()}
+            </span>
+            <span className="max-w-[110px] truncate text-sm">{nickname}</span>
           </span>
-          <span className="max-w-[140px] truncate text-sm">{nickname}</span>
-          <ChevronDown className="size-3.5 text-muted-foreground" />
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </Button>
       }
     >

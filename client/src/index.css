@@ -123,3 +123,11 @@
     animation: none;
   }
 }
+
+@keyframes logo-intro {
+  0%   { color: var(--muted-foreground); }
+  25%  { color: var(--destructive); }
+  50%  { color: var(--foreground); }
+  75%  { color: var(--secondary-foreground); }
+  100% { color: var(--primary); }
+}

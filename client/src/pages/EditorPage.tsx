@@ -1,0 +1,72 @@
+import { useEffect, useRef } from "react";
+import { useNavigate, useParams } from "react-router";
+import { ArrowLeft } from "lucide-react";
+import { useBoardsStore } from "../stores/boardsStore";
+import { useViewStore } from "../stores/viewStore";
+import { useBoardUndo } from "../hooks/useBoardUndo";
+import { Header } from "../components/layout/Header";
+import { Logo } from "../components/layout/Logo";
+import { CanvasStage } from "../components/canvas/CanvasStage";
+import { ZoomControls } from "../components/editor/ZoomControls";
+import { ShareButton } from "../components/editor/ShareButton";
+import { BoardNotFound } from "../components/boards/BoardNotFound";
+import { BoardLoader } from "../components/boards/BoardLoader";
+import { Button } from "../components/ui/button";
+
+export default function EditorPage() {
+  const { boardId } = useParams();
+  const navigate = useNavigate();
+  const board = useBoardsStore((s) => s.boards.find((b) => b.id === boardId));
+  const addElement = useBoardsStore((s) => s.addElement);
+  const removeElement = useBoardsStore((s) => s.removeElement);
+  const width = useViewStore((s) => s.width);
+  const fitToContent = useViewStore((s) => s.fitToContent);
+  const fittedRef = useRef<string | null>(null);
+
+  const { onUndo, canUndo } = useBoardUndo(boardId);
+  const elements = board?.pages[0]?.elements ?? [];
+  const isLoading = false; //! isLoading server
+
+  useEffect(() => {
+    if (!board || width === 0 || fittedRef.current === board.id) return;
+    fittedRef.current = board.id;
+    fitToContent();
+  }, [board, width, fitToContent]);
+
+  if (!isLoading && !board) return <BoardNotFound />;
+
+  return (
+    <>
+      <BoardLoader isLoading={isLoading} />
+
+      {board && (
+        <div
+          onDragStart={(e) => e.preventDefault()} //!
+          className="flex h-dvh flex-col bg-background">
+          <Header
+            left={
+              <>
+                <Button variant="ghost" size="icon" title="All boards" onClick={() => navigate("/")}>
+                  <ArrowLeft />
+                </Button>
+                <Logo className="hidden sm:flex" />
+                <span className="max-w-[240px] truncate text-sm font-medium">{board.name}</span>
+              </>
+            }
+            right={<ShareButton />}
+          />
+          <main className="relative min-h-0 flex-1">
+            <CanvasStage
+              elements={elements}
+              onCreate={(el) => addElement(boardId!, el)}
+              onErase={(id) => removeElement(boardId!, id)}
+              onUndo={onUndo}
+              canUndo={canUndo}
+            />
+            <ZoomControls onFit={fitToContent} />
+          </main>
+        </div>
+      )}
+    </>
+  );
+}

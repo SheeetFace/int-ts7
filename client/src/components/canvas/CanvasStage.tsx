@@ -1,26 +1,38 @@
 import { useRef } from "react";
 import { Stage } from "react-konva";
+import type { KonvaEventObject } from "konva/lib/Node";
 import type { CanvasElement } from "../../types/canvas";
 import { ToolBar } from "../editor/Toolbar";
 import { useViewport } from "../../hooks/useCanvasViewport";
 import { useDrawing } from "../../hooks/useCanvasDrawing";
+import { useViewStore } from "../../stores/viewStore";
 import { ElementsLayer } from "./ElementsLayer";
 
 interface Props {
   elements: CanvasElement[];
   onCreate: (el: CanvasElement) => void;
   onErase: (id: string) => void;
+  onMove: (el: CanvasElement) => void;
   onUndo: () => void;
   canUndo: boolean;
 }
 
-export function CanvasStage({ elements, onCreate, onErase, onUndo, canUndo }: Props) {
+export function CanvasStage({ elements, onCreate, onErase, onMove, onUndo, canUndo }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { x, y, scale, width, height, tool, gridStyle, cursor, onWheel, onDragMove } = useViewport(containerRef);
   const { draft, onPointerDown, onPointerMove, onPointerUp } = useDrawing(onCreate);
+  const setSelected = useViewStore((s) => s.setSelected);
+
+  const handleDragMove = (e: KonvaEventObject<DragEvent>) => {
+    if (e.target === e.target.getStage()) onDragMove(e);
+  };
 
   return (
-    <div ref={containerRef} className={`absolute inset-0 touch-none overflow-hidden ${cursor}`} style={gridStyle}>
+    <div
+      ref={containerRef}
+      className={`absolute inset-0 touch-none overflow-hidden ${tool === "select" ? "cursor-default" : cursor}`}
+      style={gridStyle}
+    >
       <ToolBar onUndo={onUndo} canUndo={canUndo} />
 
       {width > 0 && height > 0 && (
@@ -32,14 +44,17 @@ export function CanvasStage({ elements, onCreate, onErase, onUndo, canUndo }: Pr
           scaleX={scale}
           scaleY={scale}
           draggable={tool === "hand"}
-          onDragMove={onDragMove}
+          onDragMove={handleDragMove}
           onWheel={onWheel}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerLeave={onPointerUp}
+          onClick={(e) => {
+            if (e.target === e.target.getStage()) setSelected(null);
+          }}
         >
-          <ElementsLayer elements={elements} draft={draft} onErase={onErase} />
+          <ElementsLayer elements={elements} draft={draft} onErase={onErase} onMove={onMove} />
         </Stage>
       )}
     </div>

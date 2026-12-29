@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronUp, Circle, Eraser, Hand, Pencil, Plus, Slash, Square, Undo2 } from "lucide-react";
+import { ChevronUp, Circle, Eraser, Hand, MousePointer2, Pencil, Plus, Slash, Square, Undo2 } from "lucide-react";
 import { useViewStore, type Tool } from "../../stores/viewStore";
 import { STROKE_COLORS } from "../../lib/constants";
 import { Button } from "../ui/button";
@@ -10,6 +10,7 @@ import {
 } from "../ui/collapsible";
 
 const TOOLS: { tool: Tool; icon: typeof Hand; label: string }[] = [
+  { tool: "select", icon: MousePointer2, label: "Select & move" },
   { tool: "hand", icon: Hand, label: "Hand — pan" },
   { tool: "rect", icon: Square, label: "Rectangle" },
   { tool: "ellipse", icon: Circle, label: "Ellipse" },
@@ -119,6 +120,5 @@ export function ToolBar({ onUndo, canUndo }: { onUndo: () => void; canUndo: bool
         </div>
       )}
     </div>
-
   );
 }

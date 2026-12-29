@@ -32,3 +32,16 @@ export function updateDraft(el: CanvasElement, start: { x: number; y: number }, 
       return el;
   }
 }
+
+export function shiftElement(el: CanvasElement, dx: number, dy: number): CanvasElement {
+  switch (el.type) {
+    case "rect":
+    case "ellipse":
+    case "text":
+      return { ...el, x: el.x + dx, y: el.y + dy };
+    case "line":
+      return { ...el, points: [el.points[0] + dx, el.points[1] + dy, el.points[2] + dx, el.points[3] + dy] };
+    case "pen":
+      return { ...el, points: el.points.map((v, i) => (i % 2 === 0 ? v + dx : v + dy)) };
+  }
+}

@@ -16,6 +16,7 @@ interface BoardsState {
   renameBoard: (id: string, name: string) => Promise<void>;
   deleteBoard: (id: string) => Promise<void>;
   addElement: (boardId: string, el: CanvasElement) => void;
+  moveElement: (boardId: string, el: CanvasElement) => void;
   removeElement: (boardId: string, id: string) => void;
   applyRemoteAdd: (boardId: string, el: CanvasElement) => void;
   applyRemoteRemove: (boardId: string, id: string) => void;
@@ -123,6 +124,13 @@ export const useBoardsStore = create<BoardsState>((set, get) => {
     addElement: (boardId, el) => {
       applyAdd(boardId, el);
       pushOp(boardId, { type: "add", element: el });
+      syncAdd(boardId, el);
+    },
+
+    moveElement: (boardId, el) => {
+      set((s) => ({
+        boards: patchBoard(s.boards, boardId, (b) => patchElements(b, (els) => els.map((e) => (e.id === el.id ? el : e)))),
+      }));
       syncAdd(boardId, el);
     },
 

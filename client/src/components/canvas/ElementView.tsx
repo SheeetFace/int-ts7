@@ -1,24 +1,32 @@
 import { Ellipse, Line, Rect, Text } from "react-konva";
+import type { KonvaEventObject } from "konva/lib/Node";
 import type { CanvasElement } from "../../types/canvas";
 
 interface Props {
   el: CanvasElement;
   listening?: boolean;
+  draggable?: boolean;
   opacity?: number;
   onClick?: () => void;
+  onDragStart?: () => void;
+  onDragEnd?: (e: KonvaEventObject<DragEvent>) => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }
 
-export function ElementView({ el, listening = false, opacity = 1, onClick, onMouseEnter, onMouseLeave }: Props) {
+export function ElementView({ el, listening = false, draggable = false, opacity = 1, onClick, onDragStart, onDragEnd, onMouseEnter, onMouseLeave }: Props) {
   const common = {
+    id: el.id,
     stroke: el.stroke,
     strokeWidth: el.strokeWidth,
     listening,
+    draggable,
     opacity,
     hitStrokeWidth: 14,
     perfectDrawEnabled: false,
     onClick,
+    onDragStart,
+    onDragEnd,
     onMouseEnter,
     onMouseLeave,
   };

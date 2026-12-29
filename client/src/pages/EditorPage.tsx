@@ -28,6 +28,7 @@ export default function EditorPage() {
   const fittedRef = useRef<string | null>(null);
 
   const [minDelay, setMinDelay] = useState(true);
+  const moveElement = useBoardsStore((s) => s.moveElement);
 
   const { onUndo, canUndo } = useBoardUndo(boardId);
   const { online } = useBoardSocket(boardId);
@@ -79,6 +80,7 @@ export default function EditorPage() {
               onErase={(id) => removeElement(boardId!, id)}
               onUndo={onUndo}
               canUndo={canUndo}
+              onMove={(el) => moveElement(boardId!, el)}
             />
             <ZoomControls onFit={fitToContent} />
           </main>

@@ -4,7 +4,7 @@ import { DEFAULT_STROKE, MAX_SCALE, MIN_SCALE } from "../lib/constants";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export type Tool = "hand" | "rect" | "ellipse" | "line" | "pen" | "eraser";
+export type Tool = "hand" | "rect" | "ellipse" | "line" | "pen" | "eraser" | "select";
 
 interface ViewState {
   x: number;
@@ -27,6 +27,9 @@ interface ViewState {
 
   setTool: (tool: Tool) => void;
   setStrokeColor: (strokeColor: string) => void;
+
+  selectedId: string | null;
+  setSelected: (id: string | null) => void;
 }
 
 export const useViewStore = create<ViewState>((set, get) => ({
@@ -76,6 +79,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
     });
   },
 
-  setTool: (tool) => set({ tool }),
+  selectedId: null,
+  setSelected: (selectedId) => set({ selectedId }),
+  setTool: (tool) => set({ tool, selectedId: null }),
   setStrokeColor: (strokeColor) => set({ strokeColor }),
 }));

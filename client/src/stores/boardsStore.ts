@@ -1,95 +1,142 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import type { Board, BoardOp, BoardPage, CanvasElement } from "../types/canvas";
+import { toast } from "sonner";
+import type { Board, BoardOp, CanvasElement } from "../types/canvas";
+import { api } from "../lib/api";
 
-const emptyPage = (): BoardPage => ({ id: crypto.randomUUID(), name: "Page 1", elements: [] });
+type Status = "idle" | "loading" | "ready" | "error";
 
 interface BoardsState {
   boards: Board[];
+  status: Status;
   history: Record<string, BoardOp[]>;
-  createBoard: (name: string) => void;
-  renameBoard: (id: string, name: string) => void;
-  deleteBoard: (id: string) => void;
-  restoreBoard: (board: Board, index: number) => void;
+  loadBoards: () => Promise<void>;
+  createBoard: (name: string) => Promise<string | null>;
+  renameBoard: (id: string, name: string) => Promise<void>;
+  deleteBoard: (id: string) => Promise<void>;
   addElement: (boardId: string, el: CanvasElement) => void;
   removeElement: (boardId: string, id: string) => void;
   undo: (boardId: string) => void;
 }
 
-export const useBoardsStore = create<BoardsState>()(
-  persist(
-    (set) => ({
-      boards: [],
-      history: {},
+const toDto = (el: CanvasElement) => {
+  const { id, type, ...props } = el;
+  return { id, type, props };
+};
 
-      createBoard: (name) =>
-        set((s) => ({
-          boards: [{ id: crypto.randomUUID(), name, createdAt: Date.now(), pages: [emptyPage()] }, ...s.boards],
-        })),
+const patchBoard = (boards: Board[], boardId: string, fn: (b: Board) => Board) =>
+  boards.map((b) => (b.id === boardId ? fn(b) : b));
 
-      renameBoard: (id, name) =>
-        set((s) => ({ boards: s.boards.map((b) => (b.id === id ? { ...b, name } : b)) })),
+const patchElements = (b: Board, fn: (els: CanvasElement[]) => CanvasElement[]) => ({
+  ...b,
+  pages: b.pages.map((p, i) => (i === 0 ? { ...p, elements: fn(p.elements) } : p)),
+});
 
-      deleteBoard: (id) =>
-        set((s) => {
-          const { [id]: _, ...restHistory } = s.history;
-          return { boards: s.boards.filter((b) => b.id !== id), history: restHistory };
-        }),
+export const useBoardsStore = create<BoardsState>((set, get) => {
+  const fail = (msg: string) => {
+    toast.error(msg);
+    set({ status: "idle" });
+    void get().loadBoards();
+  };
 
-      restoreBoard: (board, index) =>
-        set((s) => {
-          const boards = [...s.boards];
-          boards.splice(Math.min(index, boards.length), 0, board);
-          return { boards };
-        }),
+  const pushOp = (boardId: string, op: BoardOp) =>
+    set((s) => ({ history: { ...s.history, [boardId]: [...(s.history[boardId] ?? []), op] } }));
 
-      addElement: (boardId, el) =>
-        set((s) => ({
-          boards: s.boards.map((b) =>
-            b.id === boardId
-              ? { ...b, pages: b.pages.map((p, i) => (i === 0 ? { ...p, elements: [...p.elements, el] } : p)) }
-              : b,
-          ),
-          history: { ...s.history, [boardId]: [...(s.history[boardId] ?? []), { type: "add", element: el }] },
-        })),
+  const applyAdd = (boardId: string, el: CanvasElement) =>
+    set((s) => ({ boards: patchBoard(s.boards, boardId, (b) => patchElements(b, (els) => [...els, el])) }));
 
-      removeElement: (boardId, id) =>
-        set((s) => {
-          const el = s.boards.find((b) => b.id === boardId)?.pages[0]?.elements.find((e) => e.id === id);
-          if (!el) return s;
-          return {
-            boards: s.boards.map((b) =>
-              b.id === boardId
-                ? { ...b, pages: b.pages.map((p, i) => (i === 0 ? { ...p, elements: p.elements.filter((e) => e.id !== id) } : p)) }
-                : b,
-            ),
-            history: { ...s.history, [boardId]: [...(s.history[boardId] ?? []), { type: "remove", element: el }] },
-          };
-        }),
+  const applyRemove = (boardId: string, id: string) =>
+    set((s) => ({ boards: patchBoard(s.boards, boardId, (b) => patchElements(b, (els) => els.filter((e) => e.id !== id))) }));
 
-      undo: (boardId) =>
-        set((s) => {
-          const stack = s.history[boardId] ?? [];
-          const op = stack[stack.length - 1];
-          if (!op) return s;
-          return {
-            boards: s.boards.map((b) =>
-              b.id === boardId
-                ? {
-                  ...b,
-                  pages: b.pages.map((p, i) => {
-                    if (i !== 0) return p;
-                    return op.type === "add"
-                      ? { ...p, elements: p.elements.filter((el) => el.id !== op.element.id) }
-                      : { ...p, elements: [...p.elements, op.element] };
-                  }),
-                }
-                : b,
-            ),
-            history: { ...s.history, [boardId]: stack.slice(0, -1) },
-          };
-        }),
-    }),
-    { name: "ts7:boards", partialize: (state) => ({ boards: state.boards }) },
-  ),
-);
+  const syncAdd = (boardId: string, el: CanvasElement) => {
+    const pageId = get().boards.find((b) => b.id === boardId)?.pages[0]?.id;
+    if (!pageId) return;
+    api.post(`/pages/${pageId}/elements`, toDto(el)).catch(() => fail("Couldn't save element"));
+  };
+
+  const syncRemove = (id: string) => {
+    api.del(`/elements/${id}`).catch(() => fail("Couldn't delete element"));
+  };
+
+  return {
+    boards: [],
+    status: "idle",
+    history: {},
+
+    loadBoards: async () => {
+      const { status } = get();
+      if (status === "loading" || status === "ready") return;
+      set({ status: "loading" });
+      try {
+        const boards = await api.get<Board[]>("/boards");
+        set({ boards, status: "ready" });
+      } catch {
+        set({ status: "error" });
+      }
+    },
+
+    createBoard: async (name) => {
+      try {
+        const board = await api.post<Board>("/boards", { name });
+        set((s) => ({ boards: [board, ...s.boards] }));
+        return board.id;
+      } catch {
+        toast.error("Couldn't create board");
+        return null;
+      }
+    },
+
+    renameBoard: async (id, name) => {
+      const prev = get().boards;
+      set({ boards: prev.map((b) => (b.id === id ? { ...b, name } : b)) });
+      try {
+        await api.patch(`/boards/${id}`, { name });
+      } catch {
+        set({ boards: prev });
+        toast.error("Couldn't rename board");
+      }
+    },
+
+    deleteBoard: async (id) => {
+      const prev = get().boards;
+      set((s) => {
+        const history = { ...s.history };
+        delete history[id];
+        return { boards: s.boards.filter((b) => b.id !== id), history };
+      });
+      try {
+        await api.del(`/boards/${id}`);
+      } catch {
+        set({ boards: prev });
+        toast.error("Couldn't delete board");
+      }
+    },
+
+    addElement: (boardId, el) => {
+      applyAdd(boardId, el);
+      pushOp(boardId, { type: "add", element: el });
+      syncAdd(boardId, el);
+    },
+
+    removeElement: (boardId, id) => {
+      const el = get().boards.find((b) => b.id === boardId)?.pages[0]?.elements.find((e) => e.id === id);
+      if (!el) return;
+      applyRemove(boardId, id);
+      pushOp(boardId, { type: "remove", element: el });
+      syncRemove(id);
+    },
+
+    undo: (boardId) => {
+      const stack = get().history[boardId] ?? [];
+      const op = stack[stack.length - 1];
+      if (!op) return;
+      set((s) => ({ history: { ...s.history, [boardId]: stack.slice(0, -1) } }));
+      if (op.type === "add") {
+        applyRemove(boardId, op.element.id);
+        syncRemove(op.element.id);
+      } else {
+        applyAdd(boardId, op.element);
+        syncAdd(boardId, op.element);
+      }
+    },
+  };
+});

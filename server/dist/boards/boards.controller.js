@@ -12,7 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { BoardsService } from './boards.service.js';
-import { CreateBoardDto } from '../../../dto.js';
+import { CreateBoardDto } from './dto.js';
 let BoardsController = class BoardsController {
     boards;
     constructor(boards) {

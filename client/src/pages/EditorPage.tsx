@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useLayoutEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { useBoardsStore } from "../stores/boardsStore";
@@ -17,17 +17,29 @@ export default function EditorPage() {
   const { boardId } = useParams();
   const navigate = useNavigate();
   const board = useBoardsStore((s) => s.boards.find((b) => b.id === boardId));
+  const status = useBoardsStore((s) => s.status);
+  const loadBoards = useBoardsStore((s) => s.loadBoards);
   const addElement = useBoardsStore((s) => s.addElement);
   const removeElement = useBoardsStore((s) => s.removeElement);
   const width = useViewStore((s) => s.width);
   const fitToContent = useViewStore((s) => s.fitToContent);
   const fittedRef = useRef<string | null>(null);
 
+  const [minDelay, setMinDelay] = useState(true);
+
   const { onUndo, canUndo } = useBoardUndo(boardId);
   const elements = board?.pages[0]?.elements ?? [];
-  const isLoading = false; //! isLoading server
+  const isLoading = status === "idle" || status === "loading" || minDelay;
+  
+
+  useEffect(() => { loadBoards() }, [loadBoards]);
 
   useEffect(() => {
+    const timer = setTimeout(() => setMinDelay(false), 400);
+    return () => clearTimeout(timer);
+  }, [boardId]);
+
+  useLayoutEffect(() => {
     if (!board || width === 0 || fittedRef.current === board.id) return;
     fittedRef.current = board.id;
     fitToContent();
@@ -40,9 +52,7 @@ export default function EditorPage() {
       <BoardLoader isLoading={isLoading} />
 
       {board && (
-        <div
-          onDragStart={(e) => e.preventDefault()} //!
-          className="flex h-dvh flex-col bg-background">
+        <div onDragStart={(e) => e.preventDefault()} className="flex h-dvh flex-col bg-background">
           <Header
             left={
               <>

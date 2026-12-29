@@ -1,5 +1,5 @@
 import { BoardsService } from './boards.service.js';
-import { CreateBoardDto } from '../../../dto.js';
+import { CreateBoardDto } from './dto.js';
 export declare class BoardsController {
     private readonly boards;
     constructor(boards: BoardsService);

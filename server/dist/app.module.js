@@ -11,7 +11,8 @@ import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { PrismaModule } from './prisma/prisma.module.js';
-import { BoardsModule } from './boards/server/src/boards/boards.module.js';
+import { BoardsModule } from './boards/boards.module.js';
+import { ElementsModule } from './elements/elements.module.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const clientDist = join(__dirname, '..', '..', 'client', 'dist');
@@ -26,6 +27,7 @@ AppModule = __decorate([
                 : []),
             PrismaModule,
             BoardsModule,
+            ElementsModule,
         ],
     })
 ], AppModule);

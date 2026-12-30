@@ -24,7 +24,7 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   return (
-    <div className="fixed top-0 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center">
+    <div className="fixed text-primary top-0 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center">
       <Collapsible
         defaultOpen
         onOpenChange={(open) => {

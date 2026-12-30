@@ -14,6 +14,7 @@ import { PresenceAvatars } from "../components/editor/PresenceAvatars";
 import { BoardNotFound } from "../components/boards/BoardNotFound";
 import { BoardLoader } from "../components/boards/BoardLoader";
 import { Button } from "../components/ui/button";
+import { HistoryDrawer } from "../components/editor/HistoryDrawer";
 
 export default function EditorPage() {
   const { boardId } = useParams();
@@ -35,7 +36,7 @@ export default function EditorPage() {
   const elements = board?.pages[0]?.elements ?? [];
   const isLoading = status === "idle" || status === "loading" || minDelay;
 
-  useEffect(() => {loadBoards() }, [loadBoards]);
+  useEffect(() => { loadBoards() }, [loadBoards]);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinDelay(false), 400);
@@ -73,6 +74,9 @@ export default function EditorPage() {
               </div>
             }
           />
+
+          <HistoryDrawer boardId={boardId!} />
+
           <main className="relative min-h-0 flex-1">
             <CanvasStage
               elements={elements}

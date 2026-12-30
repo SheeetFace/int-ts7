@@ -5,6 +5,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { ElementsService } from '../elements/elements.service.js';
 import { UpsertElementDto } from '../elements/dto.js';
+import { ActionsService } from '../actions/actions.service.js';
 import { Change, HistoryService, opTitle } from './history.service.js';
 
 interface User { id: string; clientId: string; nickname: string; color: string }
@@ -17,6 +18,7 @@ export class BoardsGateway implements OnGatewayDisconnect {
   constructor(
     private readonly elements: ElementsService,
     private readonly history: HistoryService,
+    private readonly actions: ActionsService,
   ) {}
 
   private user(socket: Socket): User {
@@ -40,6 +42,12 @@ export class BoardsGateway implements OnGatewayDisconnect {
 
   private sendState(socket: Socket) {
     socket.emit('undo:state', this.history.state(socket.id));
+  }
+
+  private async log(socket: Socket, boardId: string, type: string, elementId: string, title: string) {
+    const u = this.user(socket);
+    const action = await this.actions.record({ boardId, sessionId: u.clientId, nickname: u.nickname, type, elementId, title });
+    this.server.to(boardId).emit('action:logged', { boardId, action });
   }
 
   @SubscribeMessage('board:join')
@@ -72,6 +80,7 @@ export class BoardsGateway implements OnGatewayDisconnect {
         title: opTitle(kind, body.element.type),
       });
       socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
+      await this.log(socket, body.boardId, kind === 'add' ? 'add' : 'move', body.element.id, opTitle(kind, body.element.type));
       this.sendState(socket);
     } catch {
       socket.emit('sync:error');
@@ -97,6 +106,7 @@ export class BoardsGateway implements OnGatewayDisconnect {
         title: opTitle('remove', before.element.type),
       });
       socket.to(body.boardId).emit('element:removed', { boardId: body.boardId, id: body.elementId });
+      await this.log(socket, body.boardId, 'erase', body.elementId, opTitle('remove', before.element.type));
       this.sendState(socket);
     } catch {
       socket.emit('sync:error');
@@ -108,6 +118,8 @@ export class BoardsGateway implements OnGatewayDisconnect {
     const result = await this.history.undo(socket.id, this.elements);
     if (result) {
       this.broadcast(body.boardId, result.action);
+      const elementId = result.action.type === 'added' ? result.action.element.id : result.action.id;
+      await this.log(socket, body.boardId, 'undo', elementId, `Undo: ${result.title}`);
       socket.emit('action:done', { mode: 'undo', title: result.title });
     }
     this.sendState(socket);
@@ -118,6 +130,8 @@ export class BoardsGateway implements OnGatewayDisconnect {
     const result = await this.history.redo(socket.id, this.elements);
     if (result) {
       this.broadcast(body.boardId, result.action);
+      const elementId = result.action.type === 'added' ? result.action.element.id : result.action.id;
+      await this.log(socket, body.boardId, 'redo', elementId, `Redo: ${result.title}`);
       socket.emit('action:done', { mode: 'redo', title: result.title });
     }
     this.sendState(socket);

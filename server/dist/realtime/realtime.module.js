@@ -6,12 +6,13 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 import { Module } from '@nestjs/common';
 import { ElementsModule } from '../elements/elements.module.js';
+import { ActionsModule } from '../actions/actions.module.js';
 import { BoardsGateway } from './boards.gateway.js';
 import { HistoryService } from './history.service.js';
 let RealtimeModule = class RealtimeModule {
 };
 RealtimeModule = __decorate([
-    Module({ imports: [ElementsModule], providers: [BoardsGateway, HistoryService] })
+    Module({ imports: [ElementsModule, ActionsModule], providers: [BoardsGateway, HistoryService] })
 ], RealtimeModule);
 export { RealtimeModule };
 //# sourceMappingURL=realtime.module.js.map

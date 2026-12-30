@@ -79,6 +79,7 @@ export default function EditorPage() {
 
           <main className="relative min-h-0 flex-1">
             <CanvasStage
+              boardId={boardId!}
               elements={elements}
               onCreate={(el) => addElement(boardId!, el)}
               onErase={(id) => removeElement(boardId!, id)}

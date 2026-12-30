@@ -9,12 +9,13 @@ interface Props {
   opacity?: number;
   onClick?: () => void;
   onDragStart?: () => void;
+  onDragMove?: (e: KonvaEventObject<DragEvent>) => void;
   onDragEnd?: (e: KonvaEventObject<DragEvent>) => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }
 
-export function ElementView({ el, listening = false, draggable = false, opacity = 1, onClick, onDragStart, onDragEnd, onMouseEnter, onMouseLeave }: Props) {
+export function ElementView({ el, listening = false, draggable = false, opacity = 1, onClick, onDragStart, onDragMove, onDragEnd, onMouseEnter, onMouseLeave }: Props) {
   const common = {
     id: el.id,
     stroke: el.stroke,
@@ -26,6 +27,7 @@ export function ElementView({ el, listening = false, draggable = false, opacity 
     perfectDrawEnabled: false,
     onClick,
     onDragStart,
+    onDragMove,
     onDragEnd,
     onMouseEnter,
     onMouseLeave,

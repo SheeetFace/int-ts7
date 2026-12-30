@@ -7,14 +7,22 @@ import { useViewStore } from "../../stores/viewStore";
 import { ElementView } from "./ElementView";
 import { shiftElement } from "./drawing";
 
+const elementAtNode = (el: CanvasElement, node: Konva.Node): CanvasElement => {
+  if (el.type === "line" || el.type === "pen") return shiftElement(el, node.x(), node.y());
+  if (el.type === "ellipse") return { ...el, x: node.x() - el.width / 2, y: node.y() - el.height / 2 };
+  return { ...el, x: node.x(), y: node.y() };
+};
+
 interface Props {
   elements: CanvasElement[];
   draft: CanvasElement | null;
+  remoteDraftIds: Set<string>;
   onErase: (id: string) => void;
   onMove: (el: CanvasElement) => void;
+  onMovePreview: (el: CanvasElement) => void;
 }
 
-export function ElementsLayer({ elements, draft, onErase, onMove }: Props) {
+export function ElementsLayer({ elements, draft, remoteDraftIds, onErase, onMove, onMovePreview }: Props) {
   const tool = useViewStore((s) => s.tool);
   const selectedId = useViewStore((s) => s.selectedId);
   const setSelected = useViewStore((s) => s.setSelected);
@@ -24,6 +32,7 @@ export function ElementsLayer({ elements, draft, onErase, onMove }: Props) {
 
   const erasing = tool === "eraser";
   const selecting = tool === "select";
+  const visible = elements.filter((el) => !remoteDraftIds.has(el.id));
 
   useEffect(() => {
     const tr = trRef.current;
@@ -35,21 +44,15 @@ export function ElementsLayer({ elements, draft, onErase, onMove }: Props) {
 
   const handleDragEnd = (el: CanvasElement) => (e: KonvaEventObject<DragEvent>) => {
     const node = e.target;
-    if (el.type === "line" || el.type === "pen") {
-      const dx = node.x();
-      const dy = node.y();
-      node.position({ x: 0, y: 0 });
-      if (dx !== 0 || dy !== 0) onMove(shiftElement(el, dx, dy));
-    } else if (el.type === "ellipse") {
-      onMove({ ...el, x: node.x() - el.width / 2, y: node.y() - el.height / 2 });
-    } else {
-      onMove({ ...el, x: node.x(), y: node.y() });
-    }
+    const next = elementAtNode(el, node);
+    const moved = JSON.stringify(next) !== JSON.stringify(el);
+    if (el.type === "line" || el.type === "pen") node.position({ x: 0, y: 0 });
+    if (moved) onMove(next);
   };
 
   return (
     <Layer ref={setLayer} listening={erasing || selecting}>
-      {elements.map((el) => (
+      {visible.map((el) => (
         <ElementView
           key={el.id}
           el={el}
@@ -57,7 +60,8 @@ export function ElementsLayer({ elements, draft, onErase, onMove }: Props) {
           draggable={selecting}
           opacity={erasing && hoverId === el.id ? 0.35 : 1}
           onClick={erasing ? () => onErase(el.id) : selecting ? () => setSelected(el.id) : undefined}
-          onDragStart={selecting ? () => setSelected(el.id) : undefined}
+          onDragStart={selecting ? () => { setSelected(el.id); onMovePreview(el); } : undefined}
+          onDragMove={selecting ? (e) => onMovePreview(elementAtNode(el, e.target)) : undefined}
           onDragEnd={selecting ? handleDragEnd(el) : undefined}
           onMouseEnter={erasing ? () => setHoverId(el.id) : undefined}
           onMouseLeave={erasing ? () => setHoverId(null) : undefined}

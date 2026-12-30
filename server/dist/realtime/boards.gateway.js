@@ -21,6 +21,7 @@ let BoardsGateway = class BoardsGateway {
     actions;
     server;
     rooms = new Map();
+    drafts = new Map();
     constructor(elements, history, actions) {
         this.elements = elements;
         this.history = history;
@@ -52,10 +53,27 @@ let BoardsGateway = class BoardsGateway {
         const action = await this.actions.record({ boardId, sessionId: u.clientId, nickname: u.nickname, type, elementId, title });
         this.server.to(boardId).emit('action:logged', { boardId, action });
     }
+    clearDraft(socket) {
+        const draft = this.drafts.get(socket.id);
+        if (!draft)
+            return;
+        this.drafts.delete(socket.id);
+        this.server.to(draft.boardId).emit('draft:ended', { id: draft.elementId });
+    }
     join(socket, boardId) {
-        for (const room of socket.rooms)
-            if (room !== socket.id)
-                socket.leave(room);
+        for (const room of socket.rooms) {
+            if (room === socket.id)
+                continue;
+            socket.leave(room);
+            const map = this.rooms.get(room);
+            if (map?.delete(socket.id)) {
+                if (map.size === 0)
+                    this.rooms.delete(room);
+                this.presence(room);
+            }
+            this.server.to(room).emit('cursor:left', { id: socket.id });
+        }
+        this.clearDraft(socket);
         socket.join(boardId);
         const map = this.rooms.get(boardId) ?? new Map();
         map.set(socket.id, this.user(socket));
@@ -77,6 +95,7 @@ let BoardsGateway = class BoardsGateway {
                 versionAfter: version,
                 title: opTitle(kind, body.element.type),
             });
+            this.drafts.delete(socket.id);
             socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
             await this.log(socket, body.boardId, kind === 'add' ? 'add' : 'move', body.element.id, opTitle(kind, body.element.type));
             this.sendState(socket);
@@ -128,13 +147,31 @@ let BoardsGateway = class BoardsGateway {
         }
         this.sendState(socket);
     }
+    cursor(socket, body) {
+        const user = this.rooms.get(body.boardId)?.get(socket.id);
+        if (!user)
+            return;
+        socket.to(body.boardId).emit('cursor:moved', { id: socket.id, user, x: body.x, y: body.y });
+    }
+    draft(socket, body) {
+        if (!this.rooms.get(body.boardId)?.has(socket.id))
+            return;
+        this.drafts.set(socket.id, { boardId: body.boardId, elementId: body.element.id });
+        socket.to(body.boardId).emit('draft:updated', { element: body.element });
+    }
+    draftEnd(socket, body) {
+        this.drafts.delete(socket.id);
+        socket.to(body.boardId).emit('draft:ended', { id: body.elementId });
+    }
     handleDisconnect(socket) {
         this.history.clear(socket.id);
+        this.clearDraft(socket);
         for (const [boardId, map] of this.rooms) {
             if (map.delete(socket.id)) {
                 if (map.size === 0)
                     this.rooms.delete(boardId);
                 this.presence(boardId);
+                this.server.to(boardId).emit('cursor:left', { id: socket.id });
             }
         }
     }
@@ -183,6 +220,30 @@ __decorate([
     __metadata("design:paramtypes", [Socket, Object]),
     __metadata("design:returntype", Promise)
 ], BoardsGateway.prototype, "redo", null);
+__decorate([
+    SubscribeMessage('cursor:move'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardsGateway.prototype, "cursor", null);
+__decorate([
+    SubscribeMessage('draft:update'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardsGateway.prototype, "draft", null);
+__decorate([
+    SubscribeMessage('draft:end'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", void 0)
+], BoardsGateway.prototype, "draftEnd", null);
 BoardsGateway = __decorate([
     WebSocketGateway({ cors: { origin: true } }),
     __metadata("design:paramtypes", [ElementsService,

@@ -1,16 +1,20 @@
 import { useRef, useState } from "react";
-import { Stage } from "react-konva";
+import { Layer, Stage } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { CanvasElement } from "../../types/canvas";
 import type { UndoRedo } from "../../hooks/useUndoRedo";
 import { ToolBar } from "../editor/Toolbar";
+import { RemoteCursors } from "../editor/RemoteCursors";
 import { useViewport } from "../../hooks/useCanvasViewport";
 import { useDrawing } from "../../hooks/useCanvasDrawing";
+import { useLiveUsers } from "../../hooks/useLiveUsers";
 import { useViewStore } from "../../stores/viewStore";
 import { ElementsLayer } from "./ElementsLayer";
+import { ElementView } from "./ElementView";
 import { TextEditor } from "./TextEditor";
 
 interface Props {
+  boardId: string;
   elements: CanvasElement[];
   onCreate: (el: CanvasElement) => void;
   onErase: (id: string) => void;
@@ -25,16 +29,24 @@ interface TextPos {
   sy: number;
 }
 
-export function CanvasStage({ elements, onCreate, onErase, onMove, undoRedo }: Props) {
+export function CanvasStage({ boardId, elements, onCreate, onErase, onMove, undoRedo }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { x, y, scale, width, height, tool, gridStyle, cursor, onWheel, onDragMove } = useViewport(containerRef);
   const { draft, onPointerDown, onPointerMove, onPointerUp } = useDrawing(onCreate);
+  const { cursors, drafts, sendCursor, sendMovePreview, endMovePreview } = useLiveUsers(boardId, draft);
   const setSelected = useViewStore((s) => s.setSelected);
   const setTool = useViewStore((s) => s.setTool);
   const [textPos, setTextPos] = useState<TextPos | null>(null);
+  const remoteDraftIds = new Set(drafts.map((d) => d.id));
 
   const handleDragMove = (e: KonvaEventObject<DragEvent>) => {
-    if (e.target === e.target.getStage()) onDragMove(e);
+    const stage = e.target.getStage();
+    if (e.target === stage) {
+      onDragMove(e);
+      return;
+    }
+    const p = stage?.getRelativePointerPosition();
+    if (p) sendCursor(p);
   };
 
   const handlePointerDown = (e: KonvaEventObject<PointerEvent>) => {
@@ -47,6 +59,17 @@ export function CanvasStage({ elements, onCreate, onErase, onMove, undoRedo }: P
       return;
     }
     onPointerDown(e);
+  };
+
+  const handlePointerMove = (e: KonvaEventObject<PointerEvent>) => {
+    onPointerMove(e);
+    const p = e.target.getStage()?.getRelativePointerPosition();
+    if (p) sendCursor(p);
+  };
+
+  const handlePointerLeave = () => {
+    onPointerUp();
+    sendCursor(null);
   };
 
   return (
@@ -71,16 +94,30 @@ export function CanvasStage({ elements, onCreate, onErase, onMove, undoRedo }: P
           onDragMove={handleDragMove}
           onWheel={onWheel}
           onPointerDown={handlePointerDown}
-          onPointerMove={onPointerMove}
+          onPointerMove={handlePointerMove}
           onPointerUp={onPointerUp}
-          onPointerLeave={onPointerUp}
+          onPointerLeave={handlePointerLeave}
           onClick={(e) => {
             if (e.target === e.target.getStage()) setSelected(null);
           }}
         >
-          <ElementsLayer elements={elements} draft={draft} onErase={onErase} onMove={onMove} />
+          <ElementsLayer
+            elements={elements}
+            draft={draft}
+            remoteDraftIds={remoteDraftIds}
+            onErase={onErase}
+            onMove={(el) => { onMove(el); endMovePreview(el.id); }}
+            onMovePreview={sendMovePreview}
+          />
+          <Layer listening={false}>
+            {drafts.map((el) => (
+              <ElementView key={el.id} el={el} />
+            ))}
+          </Layer>
         </Stage>
       )}
+
+      <RemoteCursors cursors={cursors} />
 
       {textPos && (
         <TextEditor

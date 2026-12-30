@@ -14,6 +14,7 @@ interface User { id: string; clientId: string; nickname: string; color: string }
 export class BoardsGateway implements OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
   private readonly rooms = new Map<string, Map<string, User>>();
+  private readonly drafts = new Map<string, { boardId: string; elementId: string }>();
 
   constructor(
     private readonly elements: ElementsService,
@@ -50,9 +51,26 @@ export class BoardsGateway implements OnGatewayDisconnect {
     this.server.to(boardId).emit('action:logged', { boardId, action });
   }
 
+  private clearDraft(socket: Socket) {
+    const draft = this.drafts.get(socket.id);
+    if (!draft) return;
+    this.drafts.delete(socket.id);
+    this.server.to(draft.boardId).emit('draft:ended', { id: draft.elementId });
+  }
+
   @SubscribeMessage('board:join')
   join(@ConnectedSocket() socket: Socket, @MessageBody() boardId: string) {
-    for (const room of socket.rooms) if (room !== socket.id) socket.leave(room);
+    for (const room of socket.rooms) {
+      if (room === socket.id) continue;
+      socket.leave(room);
+      const map = this.rooms.get(room);
+      if (map?.delete(socket.id)) {
+        if (map.size === 0) this.rooms.delete(room);
+        this.presence(room);
+      }
+      this.server.to(room).emit('cursor:left', { id: socket.id });
+    }
+    this.clearDraft(socket);
     socket.join(boardId);
     const map = this.rooms.get(boardId) ?? new Map<string, User>();
     map.set(socket.id, this.user(socket));
@@ -66,24 +84,26 @@ export class BoardsGateway implements OnGatewayDisconnect {
     @ConnectedSocket() socket: Socket,
     @MessageBody() body: { boardId: string; pageId: string; element: UpsertElementDto },
   ) {
+    const element = { id: body.element.id, type: body.element.type, ...body.element.props };
+    this.drafts.delete(socket.id);
+    socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
     try {
       const before = await this.elements.state(body.element.id);
       const kind = !before || before.deleted ? 'add' : 'update';
-      const { element, version } = await this.elements.upsert(body.pageId, body.element);
+      const { element: saved, version } = await this.elements.upsert(body.pageId, body.element);
       this.history.record(socket.id, {
         kind,
         pageId: body.pageId,
         elementId: body.element.id,
         before: kind === 'add' ? null : before!.element,
-        after: element,
+        after: saved,
         versionAfter: version,
         title: opTitle(kind, body.element.type),
       });
-      socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
       await this.log(socket, body.boardId, kind === 'add' ? 'add' : 'move', body.element.id, opTitle(kind, body.element.type));
       this.sendState(socket);
     } catch {
-      socket.emit('sync:error');
+      this.server.to(body.boardId).emit('sync:error');
     }
   }
 
@@ -92,6 +112,7 @@ export class BoardsGateway implements OnGatewayDisconnect {
     @ConnectedSocket() socket: Socket,
     @MessageBody() body: { boardId: string; elementId: string },
   ) {
+    socket.to(body.boardId).emit('element:removed', { boardId: body.boardId, id: body.elementId });
     try {
       const before = await this.elements.state(body.elementId);
       if (!before || before.deleted) return;
@@ -105,11 +126,10 @@ export class BoardsGateway implements OnGatewayDisconnect {
         versionAfter: version,
         title: opTitle('remove', before.element.type),
       });
-      socket.to(body.boardId).emit('element:removed', { boardId: body.boardId, id: body.elementId });
       await this.log(socket, body.boardId, 'erase', body.elementId, opTitle('remove', before.element.type));
       this.sendState(socket);
     } catch {
-      socket.emit('sync:error');
+      this.server.to(body.boardId).emit('sync:error');
     }
   }
 
@@ -137,12 +157,43 @@ export class BoardsGateway implements OnGatewayDisconnect {
     this.sendState(socket);
   }
 
+  @SubscribeMessage('cursor:move')
+  cursor(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { boardId: string; x: number | null; y: number | null },
+  ) {
+    const user = this.rooms.get(body.boardId)?.get(socket.id);
+    if (!user) return;
+    socket.to(body.boardId).emit('cursor:moved', { id: socket.id, user, x: body.x, y: body.y });
+  }
+
+  @SubscribeMessage('draft:update')
+  draft(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { boardId: string; element: { id: string } },
+  ) {
+    if (!this.rooms.get(body.boardId)?.has(socket.id)) return;
+    this.drafts.set(socket.id, { boardId: body.boardId, elementId: body.element.id });
+    socket.to(body.boardId).emit('draft:updated', { element: body.element });
+  }
+
+  @SubscribeMessage('draft:end')
+  draftEnd(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { boardId: string; elementId: string },
+  ) {
+    this.drafts.delete(socket.id);
+    socket.to(body.boardId).emit('draft:ended', { id: body.elementId });
+  }
+
   handleDisconnect(socket: Socket) {
     this.history.clear(socket.id);
+    this.clearDraft(socket);
     for (const [boardId, map] of this.rooms) {
       if (map.delete(socket.id)) {
         if (map.size === 0) this.rooms.delete(boardId);
         this.presence(boardId);
+        this.server.to(boardId).emit('cursor:left', { id: socket.id });
       }
     }
   }

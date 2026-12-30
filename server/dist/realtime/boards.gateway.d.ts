@@ -10,12 +10,14 @@ export declare class BoardsGateway implements OnGatewayDisconnect {
     private readonly actions;
     server: Server;
     private readonly rooms;
+    private readonly drafts;
     constructor(elements: ElementsService, history: HistoryService, actions: ActionsService);
     private user;
     private presence;
     private broadcast;
     private sendState;
     private log;
+    private clearDraft;
     join(socket: Socket, boardId: string): void;
     add(socket: Socket, body: {
         boardId: string;
@@ -32,5 +34,20 @@ export declare class BoardsGateway implements OnGatewayDisconnect {
     redo(socket: Socket, body: {
         boardId: string;
     }): Promise<void>;
+    cursor(socket: Socket, body: {
+        boardId: string;
+        x: number | null;
+        y: number | null;
+    }): void;
+    draft(socket: Socket, body: {
+        boardId: string;
+        element: {
+            id: string;
+        };
+    }): void;
+    draftEnd(socket: Socket, body: {
+        boardId: string;
+        elementId: string;
+    }): void;
     handleDisconnect(socket: Socket): void;
 }

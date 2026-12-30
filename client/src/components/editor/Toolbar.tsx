@@ -3,12 +3,12 @@ import { ChevronUp, Circle, Eraser, Hand, MousePointer2, Pencil, Plus, Redo2, Sl
 import { useViewStore, type Tool } from "../../stores/viewStore";
 import { STROKE_COLORS } from "../../lib/constants";
 import type { UndoRedo } from "../../hooks/useUndoRedo";
+import { ExportButton } from "./ExportButton";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 
 const TOOLS: { tool: Tool; icon: typeof Hand; label: string }[] = [
   { tool: "select", icon: MousePointer2, label: "Select & move" },
-  { tool: "hand", icon: Hand, label: "Hand" },
   { tool: "rect", icon: Square, label: "Rectangle" },
   { tool: "ellipse", icon: Circle, label: "Ellipse" },
   { tool: "line", icon: Slash, label: "Line" },
@@ -24,7 +24,7 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   return (
-    <div className="fixed top-0 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center text-primary">
+    <div className="fixed top-0 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center">
       <Collapsible
         defaultOpen
         onOpenChange={(open) => {
@@ -33,11 +33,24 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
         className="group flex flex-col items-center rounded-t-none rounded-b-md border border-t-0 border-border bg-card/60 backdrop-blur-md"
       >
         <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-out data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
-          <div className="flex items-center gap-1 p-1 pb-0.5">
+          <div className="flex max-w-[calc(100vw-1rem)] items-center gap-1 overflow-x-auto p-1 pb-0.5">
+            <Button
+              size="icon"
+              className="shrink-0"
+              variant={tool === "hand" ? "secondary" : "ghost"}
+              title="Hand — pan"
+              onClick={() => setTool("hand")}
+            >
+              <Hand />
+            </Button>
+
+            <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+
             {TOOLS.map(({ tool: t, icon: Icon, label }) => (
               <Button
                 key={t}
                 size="icon"
+                className="shrink-0"
                 variant={tool === t ? "secondary" : "ghost"}
                 title={label}
                 onClick={() => setTool(t)}
@@ -46,10 +59,11 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
               </Button>
             ))}
 
-            <div className="mx-0.5 h-5 w-px bg-border" />
+            <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />
 
             <Button
               size="icon"
+              className="shrink-0"
               variant={paletteOpen ? "secondary" : "ghost"}
               title="Stroke color"
               onClick={() => setPaletteOpen((o) => !o)}
@@ -60,11 +74,12 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
               />
             </Button>
 
-            <div className="mx-0.5 h-5 w-px bg-border" />
+            <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />
 
             <Button
               type="button"
               size="icon"
+              className="shrink-0"
               variant="ghost"
               title={undoRedo.canUndo ? `Undo: ${undoRedo.undoTitle} (Ctrl+Z)` : "Nothing to undo"}
               disabled={!undoRedo.canUndo}
@@ -75,6 +90,7 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
             <Button
               type="button"
               size="icon"
+              className="shrink-0"
               variant="ghost"
               title={undoRedo.canRedo ? `Redo: ${undoRedo.redoTitle} (Ctrl+Shift+Z)` : "Nothing to redo"}
               disabled={!undoRedo.canRedo}
@@ -82,6 +98,10 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
             >
               <Redo2 />
             </Button>
+
+            <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+
+            <ExportButton />
           </div>
         </CollapsibleContent>
 

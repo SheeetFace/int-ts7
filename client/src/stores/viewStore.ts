@@ -4,7 +4,7 @@ import { DEFAULT_STROKE, MAX_SCALE, MIN_SCALE } from "../lib/constants";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export type Tool = "hand" | "rect" | "ellipse" | "line" | "pen" | "eraser" | "select";
+export type Tool = "hand" | "rect" | "ellipse" | "line" | "pen" | "eraser" | "select" | "text";
 
 interface ViewState {
   x: number;

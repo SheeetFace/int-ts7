@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronUp, Circle, Eraser, Hand, MousePointer2, Pencil, Plus, Redo2, Slash, Square, Undo2 } from "lucide-react";
+import { ChevronUp,Type, Circle, Eraser, Hand, MousePointer2, Pencil, Plus, Redo2, Slash, Square, Undo2 } from "lucide-react";
 import { useViewStore, type Tool } from "../../stores/viewStore";
 import { STROKE_COLORS } from "../../lib/constants";
 import type { UndoRedo } from "../../hooks/useUndoRedo";
@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 
 const TOOLS: { tool: Tool; icon: typeof Hand; label: string }[] = [
   { tool: "select", icon: MousePointer2, label: "Select & move" },
+  { tool: "text", icon: Type, label: "Text" },
   { tool: "rect", icon: Square, label: "Rectangle" },
   { tool: "ellipse", icon: Circle, label: "Ellipse" },
   { tool: "line", icon: Slash, label: "Line" },

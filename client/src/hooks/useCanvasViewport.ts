@@ -21,7 +21,7 @@ export function useViewport(containerRef: RefObject<HTMLDivElement | null>) {
     const p = e.target.getStage()?.getPointerPosition();
     if (!p) return;
     if (e.evt.ctrlKey || e.evt.metaKey) {
-      zoomAt(p.x, p.y, Math.exp(-e.evt.deltaY * 0.0022));
+      zoomAt(p.x, p.y, Math.exp(-e.evt.deltaY * 0.001));
     } else {
       const dx = e.evt.shiftKey ? e.evt.deltaY : e.evt.deltaX;
       const dy = e.evt.shiftKey ? 0 : e.evt.deltaY;

@@ -82,29 +82,31 @@ let BoardsGateway = class BoardsGateway {
         this.sendState(socket);
     }
     async add(socket, body) {
+        const element = { id: body.element.id, type: body.element.type, ...body.element.props };
+        this.drafts.delete(socket.id);
+        socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
         try {
             const before = await this.elements.state(body.element.id);
             const kind = !before || before.deleted ? 'add' : 'update';
-            const { element, version } = await this.elements.upsert(body.pageId, body.element);
+            const { element: saved, version } = await this.elements.upsert(body.pageId, body.element);
             this.history.record(socket.id, {
                 kind,
                 pageId: body.pageId,
                 elementId: body.element.id,
                 before: kind === 'add' ? null : before.element,
-                after: element,
+                after: saved,
                 versionAfter: version,
                 title: opTitle(kind, body.element.type),
             });
-            this.drafts.delete(socket.id);
-            socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
             await this.log(socket, body.boardId, kind === 'add' ? 'add' : 'move', body.element.id, opTitle(kind, body.element.type));
             this.sendState(socket);
         }
         catch {
-            socket.emit('sync:error');
+            this.server.to(body.boardId).emit('sync:error');
         }
     }
     async remove(socket, body) {
+        socket.to(body.boardId).emit('element:removed', { boardId: body.boardId, id: body.elementId });
         try {
             const before = await this.elements.state(body.elementId);
             if (!before || before.deleted)
@@ -119,12 +121,11 @@ let BoardsGateway = class BoardsGateway {
                 versionAfter: version,
                 title: opTitle('remove', before.element.type),
             });
-            socket.to(body.boardId).emit('element:removed', { boardId: body.boardId, id: body.elementId });
             await this.log(socket, body.boardId, 'erase', body.elementId, opTitle('remove', before.element.type));
             this.sendState(socket);
         }
         catch {
-            socket.emit('sync:error');
+            this.server.to(body.boardId).emit('sync:error');
         }
     }
     async undo(socket, body) {

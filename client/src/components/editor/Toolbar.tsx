@@ -108,9 +108,9 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
 
         <CollapsibleTrigger
           title="Collapse / expand tools"
-          className="flex h-4 w-full items-center justify-center rounded-b-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+          className="flex h-5 w-full min-w-24 items-center justify-center rounded-b-md px-6 text-muted-foreground transition-all hover:bg-accent/50 hover:text-primary"
         >
-          <ChevronUp className="size-3 transition-transform duration-200 group-data-closed:rotate-180" />
+          <ChevronUp className="size-4 transition-transform duration-200 group-data-closed:rotate-180" />
         </CollapsibleTrigger>
       </Collapsible>
 

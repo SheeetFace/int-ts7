@@ -12,7 +12,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <TooltipProvider>
       <App />
-      <Toaster theme="dark" />
+      <Toaster />
     </TooltipProvider>
   </StrictMode>
 )

@@ -18,8 +18,8 @@ export function ShareButton() {
       onClick={share}
       className="h-11 gap-2 rounded-t-none rounded-b-2xl border-t-0 bg-card px-4 backdrop-blur"
     >
-      <Link2 className="size-4" />
-      <span className="hidden sm:inline">Share</span>
+      <Link2 className="size-4 text-primary" />
+      <span className="hidden text-primary sm:inline">Share</span>
     </Button>
   );
 }

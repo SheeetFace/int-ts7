@@ -9,6 +9,11 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+const map = (el) => ({
+    id: el.id,
+    type: el.type,
+    ...el.props,
+});
 let ElementsService = class ElementsService {
     prisma;
     constructor(prisma) {
@@ -23,14 +28,23 @@ let ElementsService = class ElementsService {
             create: { id: dto.id, pageId, type: dto.type, props: dto.props },
             update: { deleted: false, props: dto.props, version: { increment: 1 } },
         });
-        return { id: el.id, type: el.type, ...el.props };
+        return { element: map(el), version: el.version };
     }
     async remove(id) {
-        const el = await this.prisma.element.findUnique({ where: { id }, select: { id: true } });
+        const el = await this.prisma.element.findUnique({ where: { id } });
         if (!el)
             throw new NotFoundException('Element not found');
-        await this.prisma.element.update({ where: { id }, data: { deleted: true, version: { increment: 1 } } });
-        return { id };
+        const updated = await this.prisma.element.update({
+            where: { id },
+            data: { deleted: true, version: { increment: 1 } },
+        });
+        return { element: map(updated), version: updated.version };
+    }
+    async state(id) {
+        const el = await this.prisma.element.findUnique({ where: { id } });
+        if (!el)
+            return null;
+        return { pageId: el.pageId, version: el.version, deleted: el.deleted, element: map(el) };
     }
 };
 ElementsService = __decorate([

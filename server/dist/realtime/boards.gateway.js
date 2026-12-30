@@ -13,12 +13,15 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer, } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { ElementsService } from '../elements/elements.service.js';
+import { HistoryService, opTitle } from './history.service.js';
 let BoardsGateway = class BoardsGateway {
     elements;
+    history;
     server;
     rooms = new Map();
-    constructor(elements) {
+    constructor(elements, history) {
         this.elements = elements;
+        this.history = history;
     }
     user(socket) {
         const a = socket.handshake.auth;
@@ -32,6 +35,15 @@ let BoardsGateway = class BoardsGateway {
     presence(boardId) {
         this.server.to(boardId).emit('presence', [...(this.rooms.get(boardId)?.values() ?? [])]);
     }
+    broadcast(boardId, action) {
+        if (action.type === 'added')
+            this.server.to(boardId).emit('element:added', { boardId, element: action.element });
+        else
+            this.server.to(boardId).emit('element:removed', { boardId, id: action.id });
+    }
+    sendState(socket) {
+        socket.emit('undo:state', this.history.state(socket.id));
+    }
     join(socket, boardId) {
         for (const room of socket.rooms)
             if (room !== socket.id)
@@ -41,11 +53,24 @@ let BoardsGateway = class BoardsGateway {
         map.set(socket.id, this.user(socket));
         this.rooms.set(boardId, map);
         this.presence(boardId);
+        this.sendState(socket);
     }
     async add(socket, body) {
         try {
-            const element = await this.elements.upsert(body.pageId, body.element);
+            const before = await this.elements.state(body.element.id);
+            const kind = !before || before.deleted ? 'add' : 'update';
+            const { element, version } = await this.elements.upsert(body.pageId, body.element);
+            this.history.record(socket.id, {
+                kind,
+                pageId: body.pageId,
+                elementId: body.element.id,
+                before: kind === 'add' ? null : before.element,
+                after: element,
+                versionAfter: version,
+                title: opTitle(kind, body.element.type),
+            });
             socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
+            this.sendState(socket);
         }
         catch {
             socket.emit('sync:error');
@@ -53,14 +78,44 @@ let BoardsGateway = class BoardsGateway {
     }
     async remove(socket, body) {
         try {
-            await this.elements.remove(body.elementId);
+            const before = await this.elements.state(body.elementId);
+            if (!before || before.deleted)
+                return;
+            const { version } = await this.elements.remove(body.elementId);
+            this.history.record(socket.id, {
+                kind: 'remove',
+                pageId: before.pageId,
+                elementId: body.elementId,
+                before: before.element,
+                after: null,
+                versionAfter: version,
+                title: opTitle('remove', before.element.type),
+            });
             socket.to(body.boardId).emit('element:removed', { boardId: body.boardId, id: body.elementId });
+            this.sendState(socket);
         }
         catch {
             socket.emit('sync:error');
         }
     }
+    async undo(socket, body) {
+        const result = await this.history.undo(socket.id, this.elements);
+        if (result) {
+            this.broadcast(body.boardId, result.action);
+            socket.emit('action:done', { mode: 'undo', title: result.title });
+        }
+        this.sendState(socket);
+    }
+    async redo(socket, body) {
+        const result = await this.history.redo(socket.id, this.elements);
+        if (result) {
+            this.broadcast(body.boardId, result.action);
+            socket.emit('action:done', { mode: 'redo', title: result.title });
+        }
+        this.sendState(socket);
+    }
     handleDisconnect(socket) {
+        this.history.clear(socket.id);
         for (const [boardId, map] of this.rooms) {
             if (map.delete(socket.id)) {
                 if (map.size === 0)
@@ -98,9 +153,26 @@ __decorate([
     __metadata("design:paramtypes", [Socket, Object]),
     __metadata("design:returntype", Promise)
 ], BoardsGateway.prototype, "remove", null);
+__decorate([
+    SubscribeMessage('undo:request'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", Promise)
+], BoardsGateway.prototype, "undo", null);
+__decorate([
+    SubscribeMessage('redo:request'),
+    __param(0, ConnectedSocket()),
+    __param(1, MessageBody()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Socket, Object]),
+    __metadata("design:returntype", Promise)
+], BoardsGateway.prototype, "redo", null);
 BoardsGateway = __decorate([
     WebSocketGateway({ cors: { origin: true } }),
-    __metadata("design:paramtypes", [ElementsService])
+    __metadata("design:paramtypes", [ElementsService,
+        HistoryService])
 ], BoardsGateway);
 export { BoardsGateway };
 //# sourceMappingURL=boards.gateway.js.map

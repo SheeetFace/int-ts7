@@ -11,7 +11,7 @@ export function ZoomControls({ onFit }: { onFit: () => void }) {
   const setScaleAtCenter = useViewStore((s) => s.setScaleAtCenter);
 
   return (
-    <div className="fixed right-0 bottom-0 z-30 flex h-11 w-[200px] items-center justify-between rounded-none rounded-tl-2xl border border-r-0 border-b-0 border-border  px-1.5 backdrop-blur">
+    <div className="fixed text-primary right-0 bottom-0 z-30 flex h-11 w-[200px] items-center justify-between rounded-none rounded-tl-2xl border border-r-0 border-b-0 border-border  px-1.5 backdrop-blur">
 
       <Button
         variant="ghost"

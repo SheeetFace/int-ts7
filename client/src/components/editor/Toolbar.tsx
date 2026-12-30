@@ -1,17 +1,14 @@
 import { useState } from "react";
-import { ChevronUp, Circle, Eraser, Hand, MousePointer2, Pencil, Plus, Slash, Square, Undo2 } from "lucide-react";
+import { ChevronUp, Circle, Eraser, Hand, MousePointer2, Pencil, Plus, Redo2, Slash, Square, Undo2 } from "lucide-react";
 import { useViewStore, type Tool } from "../../stores/viewStore";
 import { STROKE_COLORS } from "../../lib/constants";
+import type { UndoRedo } from "../../hooks/useUndoRedo";
 import { Button } from "../ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "../ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 
 const TOOLS: { tool: Tool; icon: typeof Hand; label: string }[] = [
   { tool: "select", icon: MousePointer2, label: "Select & move" },
-  { tool: "hand", icon: Hand, label: "Hand — pan" },
+  { tool: "hand", icon: Hand, label: "Hand" },
   { tool: "rect", icon: Square, label: "Rectangle" },
   { tool: "ellipse", icon: Circle, label: "Ellipse" },
   { tool: "line", icon: Slash, label: "Line" },
@@ -19,7 +16,7 @@ const TOOLS: { tool: Tool; icon: typeof Hand; label: string }[] = [
   { tool: "eraser", icon: Eraser, label: "Eraser" },
 ];
 
-export function ToolBar({ onUndo, canUndo }: { onUndo: () => void; canUndo: boolean }) {
+export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
   const tool = useViewStore((s) => s.tool);
   const setTool = useViewStore((s) => s.setTool);
   const strokeColor = useViewStore((s) => s.strokeColor);
@@ -27,7 +24,7 @@ export function ToolBar({ onUndo, canUndo }: { onUndo: () => void; canUndo: bool
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   return (
-    <div className="fixed top-0 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center">
+    <div className="fixed top-0 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center text-primary">
       <Collapsible
         defaultOpen
         onOpenChange={(open) => {
@@ -69,11 +66,21 @@ export function ToolBar({ onUndo, canUndo }: { onUndo: () => void; canUndo: bool
               type="button"
               size="icon"
               variant="ghost"
-              title="Undo (Ctrl+Z)"
-              disabled={!canUndo}
-              onClick={onUndo}
+              title={undoRedo.canUndo ? `Undo: ${undoRedo.undoTitle} (Ctrl+Z)` : "Nothing to undo"}
+              disabled={!undoRedo.canUndo}
+              onClick={undoRedo.onUndo}
             >
               <Undo2 />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              title={undoRedo.canRedo ? `Redo: ${undoRedo.redoTitle} (Ctrl+Shift+Z)` : "Nothing to redo"}
+              disabled={!undoRedo.canRedo}
+              onClick={undoRedo.onRedo}
+            >
+              <Redo2 />
             </Button>
           </div>
         </CollapsibleContent>

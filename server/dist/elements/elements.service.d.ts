@@ -4,10 +4,26 @@ export declare class ElementsService {
     private readonly prisma;
     constructor(prisma: PrismaService);
     upsert(pageId: string, dto: UpsertElementDto): Promise<{
-        id: string;
-        type: string;
+        element: {
+            id: string;
+            type: string;
+        };
+        version: number;
     }>;
     remove(id: string): Promise<{
-        id: string;
+        element: {
+            id: string;
+            type: string;
+        };
+        version: number;
     }>;
+    state(id: string): Promise<{
+        pageId: string;
+        version: number;
+        deleted: boolean;
+        element: {
+            id: string;
+            type: string;
+        };
+    } | null>;
 }

@@ -4,10 +4,17 @@ export declare class ElementsController {
     private readonly elements;
     constructor(elements: ElementsService);
     upsert(pageId: string, dto: UpsertElementDto): Promise<{
-        id: string;
-        type: string;
+        element: {
+            id: string;
+            type: string;
+        };
+        version: number;
     }>;
     remove(id: string): Promise<{
-        id: string;
+        element: {
+            id: string;
+            type: string;
+        };
+        version: number;
     }>;
 }

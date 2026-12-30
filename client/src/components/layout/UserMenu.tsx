@@ -13,7 +13,7 @@ export function UserMenu() {
 
   return (
 <Menu
-  className="w-[200px] rounded-r-none rounded-l-2xl border-r-0 bg-card/90 pr-0 backdrop-blur"
+  className="w-[200px]  rounded-r-none rounded-l-2xl border-r-0 bg-card/90 pr-0 backdrop-blur"
   trigger={
     <Button
       variant="outline"
@@ -27,13 +27,13 @@ export function UserMenu() {
             >
               {nickname.charAt(0).toUpperCase()}
             </span>
-            <span className="max-w-[110px] truncate text-sm">{nickname}</span>
+            <span className="max-w-[110px] truncate text-sm text-primary">{nickname}</span>
           </span>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </Button>
       }
     >
-      <MenuLabel>Signed in as {nickname}</MenuLabel>
+      <MenuLabel >Signed in as {nickname}</MenuLabel>
       <MenuSeparator />
       <MenuItem
         className="!rounded-l-md !rounded-r-none"

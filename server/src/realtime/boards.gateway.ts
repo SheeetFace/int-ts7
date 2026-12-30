@@ -5,6 +5,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { ElementsService } from '../elements/elements.service.js';
 import { UpsertElementDto } from '../elements/dto.js';
+import { Change, HistoryService, opTitle } from './history.service.js';
 
 interface User { id: string; clientId: string; nickname: string; color: string }
 
@@ -13,7 +14,10 @@ export class BoardsGateway implements OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
   private readonly rooms = new Map<string, Map<string, User>>();
 
-  constructor(private readonly elements: ElementsService) {}
+  constructor(
+    private readonly elements: ElementsService,
+    private readonly history: HistoryService,
+  ) {}
 
   private user(socket: Socket): User {
     const a = socket.handshake.auth as Partial<User>;
@@ -29,6 +33,15 @@ export class BoardsGateway implements OnGatewayDisconnect {
     this.server.to(boardId).emit('presence', [...(this.rooms.get(boardId)?.values() ?? [])]);
   }
 
+  private broadcast(boardId: string, action: Change) {
+    if (action.type === 'added') this.server.to(boardId).emit('element:added', { boardId, element: action.element });
+    else this.server.to(boardId).emit('element:removed', { boardId, id: action.id });
+  }
+
+  private sendState(socket: Socket) {
+    socket.emit('undo:state', this.history.state(socket.id));
+  }
+
   @SubscribeMessage('board:join')
   join(@ConnectedSocket() socket: Socket, @MessageBody() boardId: string) {
     for (const room of socket.rooms) if (room !== socket.id) socket.leave(room);
@@ -37,6 +50,7 @@ export class BoardsGateway implements OnGatewayDisconnect {
     map.set(socket.id, this.user(socket));
     this.rooms.set(boardId, map);
     this.presence(boardId);
+    this.sendState(socket);
   }
 
   @SubscribeMessage('element:add')
@@ -45,8 +59,20 @@ export class BoardsGateway implements OnGatewayDisconnect {
     @MessageBody() body: { boardId: string; pageId: string; element: UpsertElementDto },
   ) {
     try {
-      const element = await this.elements.upsert(body.pageId, body.element);
+      const before = await this.elements.state(body.element.id);
+      const kind = !before || before.deleted ? 'add' : 'update';
+      const { element, version } = await this.elements.upsert(body.pageId, body.element);
+      this.history.record(socket.id, {
+        kind,
+        pageId: body.pageId,
+        elementId: body.element.id,
+        before: kind === 'add' ? null : before!.element,
+        after: element,
+        versionAfter: version,
+        title: opTitle(kind, body.element.type),
+      });
       socket.to(body.boardId).emit('element:added', { boardId: body.boardId, element });
+      this.sendState(socket);
     } catch {
       socket.emit('sync:error');
     }
@@ -58,14 +84,47 @@ export class BoardsGateway implements OnGatewayDisconnect {
     @MessageBody() body: { boardId: string; elementId: string },
   ) {
     try {
-      await this.elements.remove(body.elementId);
+      const before = await this.elements.state(body.elementId);
+      if (!before || before.deleted) return;
+      const { version } = await this.elements.remove(body.elementId);
+      this.history.record(socket.id, {
+        kind: 'remove',
+        pageId: before.pageId,
+        elementId: body.elementId,
+        before: before.element,
+        after: null,
+        versionAfter: version,
+        title: opTitle('remove', before.element.type),
+      });
       socket.to(body.boardId).emit('element:removed', { boardId: body.boardId, id: body.elementId });
+      this.sendState(socket);
     } catch {
       socket.emit('sync:error');
     }
   }
 
+  @SubscribeMessage('undo:request')
+  async undo(@ConnectedSocket() socket: Socket, @MessageBody() body: { boardId: string }) {
+    const result = await this.history.undo(socket.id, this.elements);
+    if (result) {
+      this.broadcast(body.boardId, result.action);
+      socket.emit('action:done', { mode: 'undo', title: result.title });
+    }
+    this.sendState(socket);
+  }
+
+  @SubscribeMessage('redo:request')
+  async redo(@ConnectedSocket() socket: Socket, @MessageBody() body: { boardId: string }) {
+    const result = await this.history.redo(socket.id, this.elements);
+    if (result) {
+      this.broadcast(body.boardId, result.action);
+      socket.emit('action:done', { mode: 'redo', title: result.title });
+    }
+    this.sendState(socket);
+  }
+
   handleDisconnect(socket: Socket) {
+    this.history.clear(socket.id);
     for (const [boardId, map] of this.rooms) {
       if (map.delete(socket.id)) {
         if (map.size === 0) this.rooms.delete(boardId);

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { useBoardsStore } from "../stores/boardsStore";
 import { useViewStore } from "../stores/viewStore";
-import { useBoardUndo } from "../hooks/useBoardUndo";
+import { useUndoRedo } from "../hooks/useUndoRedo";
 import { useBoardSocket } from "../hooks/useBoardSocket";
 import { Header } from "../components/layout/Header";
 import { Logo } from "../components/layout/Logo";
@@ -30,12 +30,12 @@ export default function EditorPage() {
   const [minDelay, setMinDelay] = useState(true);
   const moveElement = useBoardsStore((s) => s.moveElement);
 
-  const { onUndo, canUndo } = useBoardUndo(boardId);
+  const undoRedo = useUndoRedo(boardId);
   const { online } = useBoardSocket(boardId);
   const elements = board?.pages[0]?.elements ?? [];
   const isLoading = status === "idle" || status === "loading" || minDelay;
 
-  useEffect(() => { loadBoards() }, [loadBoards]);
+  useEffect(() => {loadBoards() }, [loadBoards]);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinDelay(false), 400);
@@ -78,9 +78,8 @@ export default function EditorPage() {
               elements={elements}
               onCreate={(el) => addElement(boardId!, el)}
               onErase={(id) => removeElement(boardId!, id)}
-              onUndo={onUndo}
-              canUndo={canUndo}
               onMove={(el) => moveElement(boardId!, el)}
+              undoRedo={undoRedo}
             />
             <ZoomControls onFit={fitToContent} />
           </main>

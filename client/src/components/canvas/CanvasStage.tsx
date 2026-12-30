@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Stage } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { CanvasElement } from "../../types/canvas";
+import type { UndoRedo } from "../../hooks/useUndoRedo";
 import { ToolBar } from "../editor/Toolbar";
 import { useViewport } from "../../hooks/useCanvasViewport";
 import { useDrawing } from "../../hooks/useCanvasDrawing";
@@ -13,11 +14,10 @@ interface Props {
   onCreate: (el: CanvasElement) => void;
   onErase: (id: string) => void;
   onMove: (el: CanvasElement) => void;
-  onUndo: () => void;
-  canUndo: boolean;
+  undoRedo: UndoRedo;
 }
 
-export function CanvasStage({ elements, onCreate, onErase, onMove, onUndo, canUndo }: Props) {
+export function CanvasStage({ elements, onCreate, onErase, onMove, undoRedo }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { x, y, scale, width, height, tool, gridStyle, cursor, onWheel, onDragMove } = useViewport(containerRef);
   const { draft, onPointerDown, onPointerMove, onPointerUp } = useDrawing(onCreate);
@@ -33,7 +33,7 @@ export function CanvasStage({ elements, onCreate, onErase, onMove, onUndo, canUn
       className={`absolute inset-0 touch-none overflow-hidden ${tool === "select" ? "cursor-default" : cursor}`}
       style={gridStyle}
     >
-      <ToolBar onUndo={onUndo} canUndo={canUndo} />
+      <ToolBar undoRedo={undoRedo} />
 
       {width > 0 && height > 0 && (
         <Stage

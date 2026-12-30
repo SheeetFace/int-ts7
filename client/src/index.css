@@ -24,8 +24,8 @@
 }
 
 @theme inline {
---font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
---font-hand: "Shantell Sans Variable", cursive;
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Shantell Sans Variable", cursive;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -53,34 +53,54 @@
 @layer base {
   * {
     @apply border-border;
+
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [type="button"]:not(:disabled),
+    [type="submit"]:not(:disabled),
+    [type="reset"]:not(:disabled),
+    a[href],
+    select:not(:disabled),
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled) {
+      cursor: pointer;
+    }
   }
+
   html,
   body,
   #root {
     height: 100%;
   }
+
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
+
   ::selection {
     background: color-mix(in oklab, var(--primary) 30%, transparent);
   }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
+
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
+
   ::-webkit-scrollbar-track {
     background: transparent;
   }
+
   ::-webkit-scrollbar-thumb {
     background: var(--border);
     border-radius: 999px;
     border: 2px solid var(--background);
   }
+
   ::-webkit-scrollbar-thumb:hover {
     background: #453d33;
   }
@@ -91,14 +111,17 @@
     opacity: 0;
     transform: translateY(12px);
   }
+
   to {
     opacity: 1;
     transform: none;
   }
 }
+
 .anim-fade-up {
   animation: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .anim-fade-up {
     animation: none;
@@ -110,14 +133,17 @@
     opacity: 0;
     transform: scale(0.97) translateY(-2px);
   }
+
   to {
     opacity: 1;
     transform: none;
   }
 }
+
 .anim-menu-in {
   animation: menu-in 0.12s ease-out both;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .anim-menu-in {
     animation: none;
@@ -125,9 +151,23 @@
 }
 
 @keyframes logo-intro {
-  0%   { color: var(--muted-foreground); }
-  25%  { color: var(--destructive); }
-  50%  { color: var(--foreground); }
-  75%  { color: var(--secondary-foreground); }
-  100% { color: var(--primary); }
+  0% {
+    color: var(--muted-foreground);
+  }
+
+  25% {
+    color: var(--destructive);
+  }
+
+  50% {
+    color: var(--foreground);
+  }
+
+  75% {
+    color: var(--secondary-foreground);
+  }
+
+  100% {
+    color: var(--primary);
+  }
 }

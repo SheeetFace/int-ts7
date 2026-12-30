@@ -1,12 +1,20 @@
+import { usePendingStore } from "../stores/pendingStore";
+
 const BASE = import.meta.env.VITE_API_URL ?? "";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}/api${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...init,
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  return res.json() as Promise<T>;
+  const { begin, end } = usePendingStore.getState();
+  begin();
+  try {
+    const res = await fetch(`${BASE}/api${path}`, {
+      headers: { "Content-Type": "application/json" },
+      ...init,
+    });
+    if (!res.ok) throw new Error(`API error ${res.status}`);
+    return res.json() as Promise<T>;
+  } finally {
+    end();
+  }
 }
 
 export const api = {

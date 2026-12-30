@@ -1,11 +1,17 @@
+import { CANVAS_BG, GRID_DOT, GRID_SIZE } from "../../lib/constants";
 import { cn } from "../../lib/utils";
 
 export function BoardLoader({ isLoading }: { isLoading: boolean }) {
   return (
     <div
       aria-hidden={!isLoading}
+      style={{
+        backgroundColor: CANVAS_BG,
+        backgroundImage: `radial-gradient(${GRID_DOT} 1px, transparent 1px)`,
+        backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`,
+      }}
       className={cn(
-        "fixed inset-0 z-50 grid place-items-center bg-background transition-opacity duration-500 ease-out",
+        "fixed inset-0 z-50 grid place-items-center transition-opacity duration-500 ease-out",
         isLoading ? "opacity-100" : "pointer-events-none opacity-0",
       )}
     >

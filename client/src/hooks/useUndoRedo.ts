@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { socket } from "../lib/socket";
+import { usePendingStore } from "../stores/pendingStore";
 
 export interface UndoRedo {
   canUndo: boolean;
@@ -22,10 +23,35 @@ const EMPTY: ServerState = { canUndo: false, canRedo: false, undoTitle: null, re
 
 export function useUndoRedo(boardId: string | undefined): UndoRedo {
   const [state, setState] = useState<ServerState>(EMPTY);
+  const outstanding = useRef(0);
+
+  const request = useCallback(
+    (mode: "undo" | "redo") => {
+      if (!boardId) return;
+      outstanding.current += 1;
+      usePendingStore.getState().begin();
+      socket.emit(`${mode}:request`, { boardId });
+    },
+    [boardId],
+  );
 
   useEffect(() => {
     if (!boardId) return;
-    const onState = (s: ServerState) => setState(s);
+    const { end } = usePendingStore.getState();
+
+    const drain = () => {
+      while (outstanding.current > 0) {
+        outstanding.current -= 1;
+        end();
+      }
+    };
+    const onState = (s: ServerState) => {
+      setState(s);
+      if (outstanding.current > 0) {
+        outstanding.current -= 1;
+        end();
+      }
+    };
     const onDone = ({ mode, title }: { mode: "undo" | "redo"; title: string }) =>
       toast(`${mode === "undo" ? "Undo" : "Redo"}: ${title}`);
     const onKey = (e: KeyboardEvent) => {
@@ -34,30 +60,26 @@ export function useUndoRedo(boardId: string | undefined): UndoRedo {
       const key = e.key.toLowerCase();
       if (key === "z") {
         e.preventDefault();
-        socket.emit(e.shiftKey ? "redo:request" : "undo:request", { boardId });
+        request(e.shiftKey ? "redo" : "undo");
       } else if (key === "y") {
         e.preventDefault();
-        socket.emit("redo:request", { boardId });
+        request("redo");
       }
     };
+
     socket.on("undo:state", onState);
     socket.on("action:done", onDone);
+    socket.on("disconnect", drain);
     window.addEventListener("keydown", onKey);
     return () => {
+      drain();
       socket.off("undo:state", onState);
       socket.off("action:done", onDone);
+      socket.off("disconnect", drain);
       window.removeEventListener("keydown", onKey);
       setState(EMPTY);
     };
-  }, [boardId]);
+  }, [boardId, request]);
 
-  return {
-    ...state,
-    onUndo: () => {
-      if (boardId) socket.emit("undo:request", { boardId });
-    },
-    onRedo: () => {
-      if (boardId) socket.emit("redo:request", { boardId });
-    },
-  };
+  return { ...state, onUndo: () => request("undo"), onRedo: () => request("redo") };
 }

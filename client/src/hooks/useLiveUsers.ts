@@ -10,7 +10,7 @@ export interface RemoteCursor {
   y: number;
 }
 
-export function useLiveCollab(boardId: string | undefined, draft: CanvasElement | null) {
+export function useLiveUsers(boardId: string | undefined, draft: CanvasElement | null) {
   const [cursors, setCursors] = useState<Record<string, RemoteCursor>>({});
   const [drafts, setDrafts] = useState<Record<string, CanvasElement>>({});
   const lastCursor = useRef(0);

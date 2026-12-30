@@ -74,7 +74,7 @@ export function BoardCard({ board, onOpen, onRename, onDelete }: Props) {
       </div>
 
       <div className="absolute bottom-0 left-0 max-w-[85%] rounded-none rounded-tr-xl border-t border-r border-border bg-card/85 px-3.5 py-1.5 backdrop-blur-md">
-        <h3 className="truncate text-sm font-medium">{board.name}</h3>
+        <h3 className="truncate text-primary text-sm font-medium">{board.name}</h3>
       </div>
     </article>
   );

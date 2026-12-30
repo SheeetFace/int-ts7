@@ -7,6 +7,7 @@ import { Header } from "../components/layout/Header";
 import { BoardsToolbar, type Sort } from "../components/boards/BoardsToolbar";
 import { BoardNameDialog } from "../components/boards/BoardNameDialog";
 import { BoardsGrid } from "../components/boards/BoardsGrid";
+import { CANVAS_BG, GRID_DOT, GRID_SIZE } from "../lib/constants";
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -38,10 +39,15 @@ export default function HomePage() {
   const loading = status === "idle" || status === "loading";
 
   return (
-    <div className="min-h-dvh bg-background pb-12">
+    <div className="min-h-dvh bg-background pb-12"
+      style={{
+        backgroundColor: CANVAS_BG,
+        backgroundImage: `radial-gradient(${GRID_DOT} 1px, transparent 1px)`,
+        backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`,
+      }}>
       <Header />
 
-      <main className="mx-auto max-w-5xl rounded-t-none rounded-b-2xl border-x border-b border-border bg-card/30 px-6 pt-24 pb-12">
+      <main className="mx-auto max-w-5xl rounded-t-none rounded-b-2xl border-x border-b border-border bg-card/60 px-6 pt-24 pb-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-primary">Boards</h1>

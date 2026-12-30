@@ -5,6 +5,7 @@ import EditorPage from "./pages/EditorPage";
 import { RequireSession } from "./components/auth/RequireSession";
 import { Toaster } from "./components/ui/sonner";
 import { useSessionStore } from "./stores/sessionStore";
+import { PendingIndicator } from "./components/layout/PendingIndicator";
 
 function LoginRoute() {
   const nickname = useSessionStore((s) => s.nickname);
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster />
+      <PendingIndicator />
     </BrowserRouter>
   );
 }

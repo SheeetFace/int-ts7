@@ -1,7 +1,7 @@
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { Board } from "../../types/canvas";
 import { Button } from "../ui/button";
-import { Menu, MenuItem, MenuSeparator } from "../ui/menu";
+import { Menu, MenuItem } from "../ui/menu";
 
 const TILES = [
   ["#D6B995", "#A69C90"],

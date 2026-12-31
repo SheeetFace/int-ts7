@@ -32,7 +32,7 @@ export function BoardsGrid({
         return (
             <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-36 animate-pulse rounded-xl border border-border bg-card/50" />
+                    <div key={i} className="h-36 animate-pulse rounded-none rounded-tr-2xl rounded-bl-2xl border border-border bg-card/50" />
                 ))}
             </div>
         );

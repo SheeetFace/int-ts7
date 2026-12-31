@@ -37,7 +37,7 @@ export function BoardCard({ board, onOpen, onRename, onDelete }: Props) {
         backgroundImage: `radial-gradient(${c1}22 1px, transparent 1px), linear-gradient(135deg, ${c1}18, ${c2}28)`,
         backgroundSize: "16px 16px, 100% 100%",
       }}
-      className="group relative grid h-36 cursor-pointer place-items-center overflow-hidden rounded-xl border border-border bg-card transition duration-200 hover:border-primary/40 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative grid h-36 cursor-pointer place-items-center overflow-hidden rounded-none rounded-tr-2xl rounded-bl-2xl border border-border bg-card transition duration-200 hover:border-primary/40 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         className="font-hand text-5xl transition-transform duration-300 group-hover:scale-110"
@@ -52,7 +52,7 @@ export function BoardCard({ board, onOpen, onRename, onDelete }: Props) {
         onKeyDown={(e) => e.stopPropagation()}
       >
         <Menu
-          className="rounded-r-none rounded-l-xl border-r-0 bg-card/90 backdrop-blur-md"
+          className="rounded-r-none rounded-l-xl border-r-0 bg-card/90 pr-0 backdrop-blur-md"
           trigger={
             <Button
               variant="ghost"
@@ -63,11 +63,10 @@ export function BoardCard({ board, onOpen, onRename, onDelete }: Props) {
             </Button>
           }
         >
-          <MenuItem onSelect={onRename}>
+          <MenuItem className="!rounded-l-md !rounded-r-none" onSelect={onRename}>
             <Pencil className="size-4" /> Rename
           </MenuItem>
-          <MenuSeparator />
-          <MenuItem danger onSelect={onDelete}>
+          <MenuItem danger className="!rounded-l-md !rounded-r-none" onSelect={onDelete}>
             <Trash2 className="size-4" /> Delete
           </MenuItem>
         </Menu>

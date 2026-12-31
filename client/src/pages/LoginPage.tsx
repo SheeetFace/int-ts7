@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { useSessionStore } from "../stores/sessionStore";
+import { CANVAS_BG, GRID_DOT, GRID_SIZE } from "../lib/constants";
 import { Logo } from "../components/layout/Logo";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -20,50 +21,73 @@ export default function LoginPage({ edit }: { edit: boolean }) {
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-background bg-[radial-gradient(70%_50%_at_50%_0%,rgba(214,185,149,0.07),transparent)] px-6 py-12">
-      <main className="anim-fade-up w-full max-w-sm">
-        <Logo className="justify-center" />
-        <h1 className="mt-8 text-center font-hand text-5xl">
-          {edit ? "Tune your identity" : "Draw together."}
-        </h1>
+    <div
+      style={{
+        backgroundColor: CANVAS_BG,
+        backgroundImage: `radial-gradient(${GRID_DOT} 1px, transparent 1px)`,
+        backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`,
+      }}
+      className="grid min-h-dvh place-items-center px-6 py-12"
+    >
+      <main
+        className={`anim-fade-up relative w-full max-w-lg rounded-none rounded-tl-2xl rounded-br-2xl border border-border bg-card/60 pt-10 shadow-2xl backdrop-blur-md ${
+          edit ? "pb-16" : "pb-10"
+        }`}
+      >
+        <div className="px-8 text-center">
+          <Logo className="justify-center" />
+          <p className="mt-3 text-sm text-muted-foreground">
+            {edit ? "Pick a new name." : "What should we call you?"}
+          </p>
+        </div>
 
         <form
-          className="mt-8 space-y-5"
+          className="mt-7"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
-          <div className="space-y-2">
-            <label htmlFor="nickname" className="text-sm font-medium">Nickname</label>
+          <div className="flex items-center justify-between gap-4">
             <Input
               id="nickname"
               autoFocus
               value={name}
               maxLength={24}
-              placeholder="nick name"
+              placeholder="Nickname..."
               aria-invalid={error}
               onChange={(e) => {
                 setName(e.target.value);
                 setError(false);
               }}
+              className="h-12 text-primary min-w-0 flex-1 rounded-l-none rounded-r-md border-l-0 !bg-background px-6 text-base shadow-none outline-none focus:outline-none focus-visible:border-input focus-visible:ring-0"
             />
-            {error && <p role="alert" className="text-xs text-destructive">Pick a nickname first</p>}
+
+            <Button
+              type="submit"
+              className="h-12 shrink-0 gap-2 rounded-l-md rounded-r-none px-6 text-sm font-medium"
+            >
+              {edit ? "Save" : "Start"} <ArrowRight className="size-4" />
+            </Button>
           </div>
 
-          <Button type="submit" className="h-11 w-full text-base">
-            {edit ? "Save changes" : "Start drawing"} <ArrowRight />
-          </Button>
-          {edit && (
-            <Button type="button" variant="ghost" className="w-full" onClick={() => navigate("/")}>
-              Cancel
-            </Button>
+          {error && (
+            <p className="mt-2 px-6 text-xs text-destructive">
+              Enter a nickname
+            </p>
           )}
         </form>
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          Welcom to TS7 //.
-        </p>
+        {edit && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate("/")}
+            className="absolute bottom-0 left-1/2 h-9 -translate-x-1/2 rounded-t-md rounded-b-none border-b-0 !bg-card px-7 text-xs text-muted-foreground hover:!bg-accent hover:text-foreground"
+          >
+            Cancel
+          </Button>
+        )}
       </main>
     </div>
   );

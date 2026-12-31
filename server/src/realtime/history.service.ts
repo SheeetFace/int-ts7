@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ElementsService } from '../elements/elements.service.js';
 
 export type StoredElement = { id: string; type: string } & Record<string, unknown>;
@@ -10,9 +12,10 @@ interface Op {
   elementId: string;
   before: StoredElement | null;
   after: StoredElement | null;
-  versionAfter: number;
   title: string;
 }
+
+interface Stack { undo: Op[]; redo: Op[] }
 
 const TYPE_NAMES: Record<string, string> = { rect: 'rectangle', ellipse: 'ellipse', line: 'line', pen: 'stroke', text: 'text' };
 export const opTitle = (kind: Op['kind'], type: string) =>
@@ -25,70 +28,102 @@ const toDto = (el: StoredElement) => {
 
 @Injectable()
 export class HistoryService {
-  private readonly stacks = new Map<string, { undo: Op[]; redo: Op[] }>();
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly elements: ElementsService,
+  ) {}
 
-  private get(socketId: string) {
-    let s = this.stacks.get(socketId);
-    if (!s) {
-      s = { undo: [], redo: [] };
-      this.stacks.set(socketId, s);
-    }
-    return s;
-  }
-
-  record(socketId: string, op: Op) {
-    const s = this.get(socketId);
-    s.undo.push(op);
-    s.redo = [];
-  }
-
-  state(socketId: string) {
-    const s = this.get(socketId);
+  private async load(boardId: string, clientId: string): Promise<Stack> {
+    const row = await this.prisma.undoStack.findUnique({ where: { boardId_clientId: { boardId, clientId } } });
     return {
-      canUndo: s.undo.length > 0,
-      canRedo: s.redo.length > 0,
-      undoTitle: s.undo.at(-1)?.title ?? null,
-      redoTitle: s.redo.at(-1)?.title ?? null,
+      undo: (row?.undo as unknown as Op[]) ?? [],
+      redo: (row?.redo as unknown as Op[]) ?? [],
     };
   }
 
-  clear(socketId: string) {
-    this.stacks.delete(socketId);
+  private async save(boardId: string, clientId: string, s: Stack) {
+    const data = {
+      undo: s.undo as unknown as Prisma.InputJsonValue,
+      redo: s.redo as unknown as Prisma.InputJsonValue,
+    };
+    await this.prisma.undoStack.upsert({
+      where: { boardId_clientId: { boardId, clientId } },
+      create: { boardId, clientId, ...data },
+      update: data,
+    });
   }
 
-  async undo(socketId: string, elements: ElementsService): Promise<{ title: string; action: Change } | null> {
-    const s = this.get(socketId);
-    while (s.undo.length) {
-      const op = s.undo.pop()!;
-      const current = await elements.state(op.elementId);
-      if (!current || current.version !== op.versionAfter) continue;
-      if (op.kind === 'add') {
-        const { version } = await elements.remove(op.elementId);
-        s.redo.push({ ...op, versionAfter: version });
-        return { title: op.title, action: { type: 'removed', id: op.elementId } };
-      }
-      const { element, version } = await elements.upsert(op.pageId, toDto(op.before!));
-      s.redo.push({ ...op, versionAfter: version });
-      return { title: op.title, action: { type: 'added', element } };
-    }
-    return null;
+  private async clean(boardId: string, clientId: string, s: Stack): Promise<Stack> {
+    const ids = [...new Set([...s.undo, ...s.redo].map((o) => o.elementId))];
+    const meta = await this.elements.meta(ids);
+    console.log({boardId});
+    const ok = (o: Op, stack: 'undo' | 'redo') => {
+      const el = meta.get(o.elementId);
+      if (!el || el.updatedBy !== clientId) return false;
+      const expectDeleted = stack === 'undo' ? o.kind === 'remove' : o.kind === 'add';
+      return el.deleted === expectDeleted;
+    };
+    return { undo: s.undo.filter((o) => ok(o, 'undo')), redo: s.redo.filter((o) => ok(o, 'redo')) };
   }
 
-  async redo(socketId: string, elements: ElementsService): Promise<{ title: string; action: Change } | null> {
-    const s = this.get(socketId);
-    while (s.redo.length) {
-      const op = s.redo.pop()!;
-      const current = await elements.state(op.elementId);
-      if (!current || current.version !== op.versionAfter) continue;
-      if (op.kind === 'remove') {
-        const { version } = await elements.remove(op.elementId);
-        s.undo.push({ ...op, versionAfter: version });
-        return { title: op.title, action: { type: 'removed', id: op.elementId } };
-      }
-      const { element, version } = await elements.upsert(op.pageId, toDto(op.after!));
-      s.undo.push({ ...op, versionAfter: version });
-      return { title: op.title, action: { type: 'added', element } };
+  async record(boardId: string, clientId: string, op: Op) {
+    const s = await this.load(boardId, clientId);
+    s.undo.push(op);
+    s.redo = [];
+    await this.save(boardId, clientId, s);
+  }
+
+async state(boardId: string, clientId: string) {
+  const s = await this.load(boardId, clientId);
+  const cleaned = s.undo.length || s.redo.length ? await this.clean(boardId, clientId, s) : s;
+  if (cleaned.undo.length !== s.undo.length || cleaned.redo.length !== s.redo.length) {
+    await this.save(boardId, clientId, cleaned);
+  }
+  return {
+    canUndo: cleaned.undo.length > 0,
+    canRedo: cleaned.redo.length > 0,
+    undoTitle: cleaned.undo.at(-1)?.title ?? null,
+    redoTitle: cleaned.redo.at(-1)?.title ?? null,
+  };
+}
+
+  async undo(boardId: string, clientId: string): Promise<{ title: string; action: Change } | null> {
+    const s = await this.clean(boardId, clientId, await this.load(boardId, clientId));
+    const op = s.undo.pop();
+    if (!op) {
+      await this.save(boardId, clientId, s);
+      return null;
     }
-    return null;
+    let action: Change;
+    if (op.kind === 'add') {
+      await this.elements.remove(op.elementId, clientId);
+      action = { type: 'removed', id: op.elementId };
+    } else {
+      await this.elements.upsert(op.pageId, toDto(op.before!), clientId);
+      action = { type: 'added', element: op.before! };
+    }
+    s.redo.push(op);
+    await this.save(boardId, clientId, s);
+    return { title: op.title, action };
+  }
+
+  async redo(boardId: string, clientId: string): Promise<{ title: string; action: Change } | null> {
+    const s = await this.clean(boardId, clientId, await this.load(boardId, clientId));
+    const op = s.redo.pop();
+    if (!op) {
+      await this.save(boardId, clientId, s);
+      return null;
+    }
+    let action: Change;
+    if (op.kind === 'remove') {
+      await this.elements.remove(op.elementId, clientId);
+      action = { type: 'removed', id: op.elementId };
+    } else {
+      await this.elements.upsert(op.pageId, toDto(op.after!), clientId);
+      action = { type: 'added', element: op.after! };
+    }
+    s.undo.push(op);
+    await this.save(boardId, clientId, s);
+    return { title: op.title, action };
   }
 }

@@ -65,6 +65,15 @@
     input[type="radio"]:not(:disabled) {
       cursor: pointer;
     }
+
+    button:disabled,
+    [role="button"][aria-disabled="true"],
+    [type="button"]:disabled,
+    [type="submit"]:disabled,
+    [type="reset"]:disabled {
+      pointer-events: auto !important;
+      cursor: not-allowed !important;
+    }
   }
 
   html,

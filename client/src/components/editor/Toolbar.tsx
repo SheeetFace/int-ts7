@@ -83,7 +83,7 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
               className="shrink-0"
               variant="ghost"
               title={undoRedo.canUndo ? `Undo: ${undoRedo.undoTitle} (Ctrl+Z)` : "Nothing to undo"}
-              disabled={!undoRedo.canUndo}
+              disabled={!undoRedo.canUndo || undoRedo.busy}
               onClick={undoRedo.onUndo}
             >
               <Undo2 />
@@ -94,7 +94,7 @@ export function ToolBar({ undoRedo }: { undoRedo: UndoRedo }) {
               className="shrink-0"
               variant="ghost"
               title={undoRedo.canRedo ? `Redo: ${undoRedo.redoTitle} (Ctrl+Shift+Z)` : "Nothing to redo"}
-              disabled={!undoRedo.canRedo}
+              disabled={!undoRedo.canRedo || undoRedo.busy}
               onClick={undoRedo.onRedo}
             >
               <Redo2 />

@@ -22,7 +22,11 @@ export default function HomePage() {
   const [sort, setSort] = useState<Sort>("created");
   const [renameTarget, setRenameTarget] = useState<Board | null>(null);
 
-  useEffect(() => { loadBoards() }, [loadBoards]);
+  useEffect(() => {
+    const s = useBoardsStore.getState();
+    if (s.status === "ready") s.refreshBoards();
+    else s.loadBoards();
+  }, []);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();

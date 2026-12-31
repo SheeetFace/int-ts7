@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { Board, CanvasElement } from "../types/canvas";
 import { api } from "../lib/api";
 import { socket } from "../lib/socket";
+import { useSessionStore } from "./sessionStore";
 
 type Status = "idle" | "loading" | "ready" | "error";
 
@@ -10,7 +11,10 @@ interface BoardsState {
   boards: Board[];
   status: Status;
   loadBoards: () => Promise<void>;
+  refreshBoards: () => Promise<void>;
   resync: () => void;
+  applySnapshot: (board: Board) => void;
+  dropBoard: (id: string) => void;
   createBoard: (name: string) => Promise<string | null>;
   renameBoard: (id: string, name: string) => Promise<void>;
   deleteBoard: (id: string) => Promise<void>;
@@ -20,8 +24,6 @@ interface BoardsState {
   applyRemoteAdd: (boardId: string, el: CanvasElement) => void;
   applyRemoteRemove: (boardId: string, id: string) => void;
 }
-
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const toDto = (el: CanvasElement) => {
   const { id, type, ...props } = el;
@@ -66,11 +68,18 @@ export const useBoardsStore = create<BoardsState>((set, get) => {
       if (status === "loading" || status === "ready") return;
       set({ status: "loading" });
       try {
-        const [boards] = await Promise.all([api.get<Board[]>("/boards"), delay(1000)]);
+        const boards = await api.get<Board[]>("/boards");
         set({ boards, status: "ready" });
       } catch {
         set({ status: "error" });
       }
+    },
+
+    refreshBoards: async () => {
+      try {
+        const boards = await api.get<Board[]>("/boards");
+        set({ boards, status: "ready" });
+      } catch { }
     },
 
     resync: () => {
@@ -78,9 +87,21 @@ export const useBoardsStore = create<BoardsState>((set, get) => {
       void get().loadBoards();
     },
 
+    applySnapshot: (board) =>
+      set((s) => ({
+        status: "ready",
+        boards: s.boards.some((b) => b.id === board.id)
+          ? s.boards.map((b) => (b.id === board.id ? board : b))
+          : [board, ...s.boards],
+      })),
+
+    dropBoard: (id) =>
+      set((s) => ({ status: "ready", boards: s.boards.filter((b) => b.id !== id) })),
+
     createBoard: async (name) => {
       try {
-        const board = await api.post<Board>("/boards", { name });
+        const nickname = useSessionStore.getState().nickname ?? "Anon";
+        const board = await api.post<Board>("/boards", { name, createdBy: nickname });
         set((s) => ({ boards: [board, ...s.boards] }));
         return board.id;
       } catch {

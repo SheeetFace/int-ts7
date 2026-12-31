@@ -62,3 +62,13 @@ model Action {
   @@index([boardId])
   @@map("actions")
 }
+
+model UndoStack {
+  boardId  String
+  clientId String
+  undo     Json
+  redo     Json
+
+  @@id([boardId, clientId])
+  @@map("undo_stacks")
+}

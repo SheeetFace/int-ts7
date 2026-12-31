@@ -6,6 +6,7 @@ import { usePendingStore } from "../stores/pendingStore";
 export interface UndoRedo {
   canUndo: boolean;
   canRedo: boolean;
+  busy: boolean;
   undoTitle: string | null;
   redoTitle: string | null;
   onUndo: () => void;
@@ -23,12 +24,14 @@ const EMPTY: ServerState = { canUndo: false, canRedo: false, undoTitle: null, re
 
 export function useUndoRedo(boardId: string | undefined): UndoRedo {
   const [state, setState] = useState<ServerState>(EMPTY);
+  const [busy, setBusy] = useState(false);
   const outstanding = useRef(0);
 
   const request = useCallback(
     (mode: "undo" | "redo") => {
-      if (!boardId) return;
+      if (!boardId || outstanding.current > 0) return;
       outstanding.current += 1;
+      setBusy(true);
       usePendingStore.getState().begin();
       socket.emit(`${mode}:request`, { boardId });
     },
@@ -44,12 +47,14 @@ export function useUndoRedo(boardId: string | undefined): UndoRedo {
         outstanding.current -= 1;
         end();
       }
+      setBusy(false);
     };
     const onState = (s: ServerState) => {
       setState(s);
       if (outstanding.current > 0) {
         outstanding.current -= 1;
         end();
+        if (outstanding.current === 0) setBusy(false);
       }
     };
     const onDone = ({ mode, title }: { mode: "undo" | "redo"; title: string }) =>
@@ -81,5 +86,5 @@ export function useUndoRedo(boardId: string | undefined): UndoRedo {
     };
   }, [boardId, request]);
 
-  return { ...state, onUndo: () => request("undo"), onRedo: () => request("redo") };
+  return { ...state, busy, onUndo: () => request("undo"), onRedo: () => request("redo") };
 }
